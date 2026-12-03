@@ -1,0 +1,960 @@
+/* 바운스 브레이커 — 전투/물리 엔진 */
+(function () {
+  const BB = window.BB;
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[(Math.random() * arr.length) | 0];
+  BB.clamp = clamp; BB.rnd = rnd; BB.pick = pick;
+
+  /* ------------------------------------------------ 이미지 */
+  const cache = {};
+  BB.img = function (name) {
+    if (!name) return null;
+    if (cache[name]) return cache[name];
+    const im = new Image();
+    im.src = (window.BB_ASSETS && window.BB_ASSETS[name]) || ("assets/" + name + ".webp");
+    cache[name] = im;
+    return im;
+  };
+
+  /* ------------------------------------------------ 런 */
+  BB.newRun = function (heroId, opts) {
+    opts = opts || {};
+    const hero = BB.HEROES.find(h => h.id === heroId) || BB.HEROES[0];
+    const asc = opts.asc || 0;
+    const ascDef = BB.ASC[asc] || BB.ASC[0];
+    const run = {
+      hero, heroId: hero.id, asc, daily: opts.daily || null, seed: opts.seed || (Date.now() & 0x7fffffff),
+      maxHp: hero.hp + (ascDef.startHp || 0), hp: hero.hp + (ascDef.startHp || 0),
+      shield: 0, gold: 40, balls: [], bag: [], relics: [], slots: 3,
+      zone: 0, map: null, row: 0, node: null, floorName: "",
+      buffs: { nextPower: 0, nextAtkDown: 0, discount: 0 },
+      stats: { shots: 0, kills: 0, gold: 0, crits: 0, maxCombo: 0, zones: 0 },
+      started: Date.now(), over: false
+    };
+    hero.balls.forEach(id => run.balls.push({ id, lv: 1 }));
+    if (opts.relics) opts.relics.forEach(id => BB.addRelic(run, id, true));
+    if (opts.balls) opts.balls.forEach(b => run.balls.push({ id: b.id || b, lv: b.lv || 1 }));
+    // 시작 유물이 슬롯/최대체력을 바꿀 수 있음
+    BB.applyRelicStart(run);
+    run.gold += BB.fx(run).startGold || 0;
+    return run;
+  };
+
+  BB.fx = function (run) {
+    const f = { dmgMul: 0, critAdd: 0, speedMul: 0, slot: 0, bombMul: 1, atkDown: 0, goldMul: 0,
+      shotShield: 0, pegBonus: 0, priceMul: 0, eliteMul: 0, firstDelay: 0, predict: 0, allLv: 0,
+      bigShot: 0, obstacleDmg: 0, killHeal: 0, shieldKeep: 0, battleHeal: 0, highHp: 0,
+      campMul: 0, bossShield: 0, startGold: 0, maxHp: 0 };
+    run.relics.forEach(id => {
+      const r = BB.RELIC[id]; if (!r) return;
+      Object.keys(r.fx).forEach(k => { if (k in f) f[k] += r.fx[k]; });
+    });
+    return f;
+  };
+
+  BB.applyRelicStart = function (run) {
+    const before = BB.fx(run);
+    if (before.maxHp) { run.maxHp += before.maxHp; run.hp += before.maxHp; }
+    if (before.slot) run.slots = 3 + before.slot;
+    if (before.allLv) run.balls.forEach(b => { b.lv = Math.min(3, b.lv + before.allLv); });
+  };
+
+  BB.addRelic = function (run, id, silent) {
+    if (!BB.RELIC[id] || run.relics.includes(id)) return false;
+    run.relics.push(id);
+    const f = BB.RELIC[id].fx;
+    if (f.maxHp) { run.maxHp += f.maxHp; run.hp += f.maxHp; }
+    if (f.slot) run.slots = 3 + BB.fx(run).slot;
+    if (f.allLv) run.balls.forEach(b => { b.lv = Math.min(3, b.lv + f.allLv); });
+    return true;
+  };
+
+  BB.grantRandomRelic = function (run) {
+    const pool = BB.RELICS.filter(r => !run.relics.includes(r.id));
+    if (!pool.length) return null;
+    const r = pick(pool);
+    BB.addRelic(run, r.id, true);
+    return r;
+  };
+
+  BB.grantRandomBall = function (run) {
+    const owned = new Set(run.balls.concat(run.bag).map(b => b.id));
+    const pool = BB.BALLS.filter(b => !owned.has(b.id) && b.price > 0);
+    if (!pool.length) { BB.gainGold(run, 20); return null; }
+    const b = pick(pool);
+    const owned2 = run.balls.length < run.slots;
+    if (owned2) run.balls.push({ id: b.id, lv: 1 });
+    else run.bag.push({ id: b.id, lv: 1 });
+    return b;
+  };
+
+  BB.upgradeRandomBall = function (run) {
+    const cand = run.balls.concat(run.bag).filter(b => b.lv < 3);
+    if (!cand.length) return null;
+    const b = pick(cand);
+    b.lv++;
+    return BB.BALL[b.id].name;
+  };
+
+  BB.heal = function (run, n) { run.hp = Math.min(run.maxHp, run.hp + n); };
+  BB.damage = function (run, n) { run.hp = Math.max(0, run.hp - Math.max(0, n - run.shield)); run.shield = Math.max(0, run.shield - n); };
+  BB.gainGold = function (run, n) { const add = Math.round(n * (1 + (BB.fx(run).goldMul || 0))); run.gold += add; run.stats.gold += add; return add; };
+
+  /* ------------------------------------------------ 지도 생성 */
+  BB.makeMap = function (run) {
+    const rows = [];
+    const types = [
+      ["battle"],
+      ["battle", "event"],
+      ["battle", "elite"],
+      ["shop", "camp", "event"],
+      ["battle", "elite", "treasure"],
+      ["boss"]
+    ];
+    for (let z = 0; z < 3; z++) {
+      const zr = [];
+      for (let r = 0; r < 6; r++) {
+        const isBoss = r === 5;
+        const cnt = isBoss ? 1 : 2;
+        const nodes = [];
+        for (let c = 0; c < cnt; c++) {
+          let type;
+          if (isBoss) type = "boss";
+          else if (r === 0) type = "battle";
+          else {
+            const pool = types[r];
+            type = pool[(Math.random() * pool.length) | 0];
+          }
+          nodes.push({ type, row: r, col: c, done: false, seen: false });
+        }
+        zr.push({ nodes });
+      }
+      rows.push(zr);
+    }
+    // 상점/모닥불은 최소 1개 보장, 정예는 2구역부터
+    rows.forEach((zr, z) => {
+      if (!zr[3].nodes.some(n => n.type === "shop")) zr[3].nodes[0].type = "shop";
+      if (z === 0) zr[2].nodes[1].type = z === 0 ? "battle" : "elite";
+      if (z === 1) zr[4].nodes[0].type = "elite";
+    });
+    run.map = { zones: rows, z: 0, r: -1, path: [] };
+    return run.map;
+  };
+
+  /* ------------------------------------------------ 보드 생성 */
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  BB.layoutPegs = function (pattern, zone, w, h, bossGimmick) {
+    const pegs = [];
+    const push = (x, y, type) => {
+      if (x < 22 || x > w - 22 || y < 26 || y > h - 34) return;
+      for (const p of pegs) if (Math.hypot(p.x - x, p.y - y) < 21) return;
+      pegs.push({ x, y, type: type || "normal", hp: 1, alive: true, born: 0, r: Math.max(7.4, Math.min(9, w * 0.021)) });
+    };
+    const W = w, H = h, cx = W / 2;
+    const top = H * 0.085, bottom = H * 0.80;
+    const rows = H < 420 ? 9 : 7;
+    const jit = (i, j) => (Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1) * 7;
+    const cols = W < 370 ? 5 : 6;
+    for (let r = 0; r < rows; r++) {
+      const t = r / (rows - 1);
+      let y = lerp(top, bottom, t);
+      for (let c = 0; c < cols; c++) {
+        const u = cols === 1 ? 0.5 : c / (cols - 1);
+        let x = lerp(W * 0.12, W * 0.88, u) + ((r % 2) ? (W * 0.075) : -(W * 0.075)) * (c / Math.max(1, cols - 1));
+        // 패턴별 마스크
+        const dx = Math.abs(x - cx) / (W * 0.42);
+        if (pattern === "arch" && (dx > 0.92 - t * 0.28 || r === 6 && dx > 0.82)) continue;
+        if (pattern === "diamond" && dx > 0.30 + 0.62 * (1 - Math.abs(t - 0.45) * 1.7)) continue;
+        if (pattern === "cross" && dx > 0.40 && Math.abs(t - 0.5) > 0.30) continue;
+        if (pattern === "twin" && dx < 0.20) continue;
+        if (pattern === "wave") y += Math.sin(c * 1.25 + r * 1.7) * 15;
+        if (pattern === "spiral") {
+          const a = t * Math.PI * 4.4 + c * 0.5;
+          x = cx + Math.cos(a) * (W * 0.10 + t * W * 0.30);
+          y = lerp(top, bottom, t) + Math.sin(a) * 26;
+        }
+        push(x + jit(r, c), y + jit(c + 3, r));
+      }
+    }
+    // 바닥 근처를 지키는 페그 줄: 공이 그냥 떨어지지 않게
+    for (let c = 0; c < 4; c++) push(lerp(W * 0.22, W * 0.78, c / 3), H * 0.845, "normal");
+
+    // 특수 페그 배치
+    const specials = [["crit", 3], ["refresh", 2], ["shield", 2], ["coin", 2], ["bomb", 2]];
+    const shuffled = pegs.filter(p => p.type === "normal").sort(() => Math.random() - 0.5);
+    let idx = 0;
+    specials.forEach(([type, n]) => {
+      for (let k = 0; k < n && idx < shuffled.length; k++, idx++) {
+        shuffled[idx].type = type;
+        if (type === "bomb") shuffled[idx].hp = 2;
+      }
+    });
+    if (bossGimmick === "crystal") {
+      for (let k = 0; k < 3; k++) {
+        const base = pegs[(k * 7 + 3) % pegs.length];
+        if (base) { base.type = "crystal"; base.hp = 2; }
+      }
+    }
+    if (bossGimmick === "lava") {
+      for (let k = 0; k < 4; k++) {
+        const base = pegs[(k * 6 + 2) % pegs.length];
+        if (base) base.type = "lava";
+      }
+    }
+    // bumpers
+    const bumpers = [];
+    if (pattern === "arch" || pattern === "grid" || pattern === "twin") {
+      bumpers.push({ x: W * 0.14, y: H * 0.26, r: 16, kind: "bumper" });
+      bumpers.push({ x: W * 0.86, y: H * 0.26, r: 16, kind: "bumper" });
+    }
+    if (pattern === "diamond" || pattern === "wave") {
+      bumpers.push({ x: W * 0.50, y: H * 0.26, r: 17, kind: "bumper" });
+      bumpers.push({ x: W * 0.22, y: H * 0.58, r: 14, kind: "bumper" });
+      bumpers.push({ x: W * 0.78, y: H * 0.58, r: 14, kind: "bumper" });
+    }
+    const bars = [];
+    if (pattern === "cross" || pattern === "spiral") {
+      bars.push({ cx: W * 0.5, cy: H * 0.48, len: W * 0.30, ang: 0, speed: 0.6, n: 5 });
+    }
+    const gates = [];
+    if (pattern === "twin") {
+      gates.push({ a: { x: W * 0.16, y: H * 0.66 }, b: { x: W * 0.84, y: H * 0.32 } });
+    }
+    return { pegs, bumpers, bars, gates };
+  };
+
+  BB.makeBattle = function (opts) {
+    const run = BB.run;
+    const zone = opts.zone != null ? opts.zone : run.zone;
+    const plan = BB.ZONE_PLAN[zone];
+    const ascDef = BB.ASC[run.asc] || BB.ASC[0];
+    const w = opts.w || 360, h = opts.h || 460;
+    let ids = [];
+    if (opts.boss) ids = [plan.boss];
+    else if (opts.elite) ids = [plan.elite];
+    else if (opts.wave) ids = opts.wave.slice();
+    else ids = plan.waves[(Math.random() * plan.waves.length) | 0].slice();
+
+    const enemies = ids.map((id, i) => {
+      const def = BB.ENEMIES[id];
+      let hp = def.hp * plan.hpScale * (1 + (ascDef.hp || 0));
+      if (def.boss) hp *= (1 + (ascDef.bossHp || 0));
+      if (opts.hpMul) hp *= opts.hpMul;
+      hp = Math.round(hp);
+      return {
+        id, name: def.name, sprite: def.sprite, maxHp: hp, hp,
+        atk: Math.max(1, def.atk + (ascDef.atk || 0) - (BB.fx(run).atkDown || 0) - (run.buffs.nextAtkDown || 0)),
+        every: def.every, timer: def.every + (BB.fx(run).firstDelay || 0),
+        size: def.size * (ids.length >= 3 ? 0.84 : 1), boss: !!def.boss, elite: !!def.elite, gimmick: def.gimmick || null,
+        poison: 0, frozen: 0, alive: true, hitFlash: 0, lunge: 0, dead: 0
+      };
+    });
+
+    const pattern = opts.pattern || BB.BOARD_PATTERNS[(Math.random() * BB.BOARD_PATTERNS.length) | 0];
+    const board = BB.layoutPegs(pattern, zone, w, h, opts.boss ? plan.boss && BB.ENEMIES[plan.boss].gimmick : null);
+
+    const B = {
+      zone, w, h, pattern,
+      pegs: board.pegs, bumpers: board.bumpers, bars: board.bars, gates: board.gates,
+      enemies, target: 0, phase: "aim", time: 0, shotTime: 0,
+      balls: [], power: 0, shieldGain: 0, gold: 0, combo: 0, lastPower: 0,
+      floats: [], particles: [], trail: [], shake: 0, shakeT: 0, flash: 0, hitstop: 0,
+      launcher: { x: w / 2, y: h - 46 },
+      aim: null, powerMul: 1, shotIndex: 0, maxCombo: 0, kills: 0,
+      refilled: false, ended: false, boss: !!opts.boss, eliteSafe: !!opts.elite,
+      nextPowerBuff: run.buffs.nextPower || 0,
+      gimmickBurst: 0, banner: null, bgShake: 0
+    };
+    run.buffs.nextPower = 0; run.buffs.nextAtkDown = 0;
+    BB.battle = B;
+    return B;
+  };
+
+  BB.resize = function (w, h) {
+    const B = BB.battle; if (!B) return;
+    if (Math.abs(w - B.w) < 2 && Math.abs(h - B.h) < 2) return;
+    const sx = w / B.w, sy = h / B.h;
+    B.pegs.forEach(p => { p.x *= sx; p.y *= sy; });
+    B.bumpers.forEach(b => { b.x *= sx; b.y *= sy; });
+    B.bars.forEach(b => { b.cx *= sx; b.cy *= sy; b.len *= sx; });
+    B.gates.forEach(g => { g.a.x *= sx; g.a.y *= sy; g.b.x *= sx; g.b.y *= sy; });
+    if (B.balls) B.balls.forEach(b => { b.x *= sx; b.y *= sy; });
+    B.w = w; B.h = h; B.launcher = { x: w / 2, y: h - 46 };
+  };
+
+  /* ------------------------------------------------ 발사 */
+  BB.aimAt = function (px, py) {
+    const B = BB.battle; if (!B || B.phase !== "aim") return;
+    const L = B.launcher;
+    let dx = px - L.x, dy = py - L.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 6) { B.aim = null; return; }
+    const maxLen = B.h * 0.62;
+    const power = clamp(len / maxLen, 0.12, 1);
+    dx /= len; dy /= len;
+    // 위로 쏘는 각도만 허용 (아래로 드래그하면 살짝 보정)
+    if (dy > -0.05) dy = -0.05;
+    const n = Math.hypot(dx, dy); dx /= n; dy /= n;
+    B.aim = { dx, dy, power, px, py };
+  };
+
+  BB.fire = function () {
+    const B = BB.battle; if (!B || B.phase !== "aim" || !B.aim) return false;
+    const run = BB.run;
+    const fx = BB.fx(run);
+    const speed = (520 + 660 * B.aim.power) * (1 + fx.speedMul) * (B.ballSpeedMul || 1);
+    const ballItem = BB.currentBall();
+    if (!ballItem) return false;
+    const def = BB.BALL[ballItem.id];
+    const lvBonus = (ballItem.lv - 1) * 0.8;
+    const b = {
+      x: B.launcher.x, y: B.launcher.y - 4, vx: B.aim.dx * speed, vy: B.aim.dy * speed,
+      r: 8, alive: true, main: true, dmg: def.dmg + lvBonus, special: def.special,
+      color: def.color, hits: 0, pierce: def.special === "pierce" ? 4 : (def.special === "drill" ? 1 : 0),
+      split: def.special === "split", splitDone: false, comet: 0, lastHit: 0,
+      echo: 0, gmul: def.special === "boulder" ? 1.35 : 1, bounce: def.special === "rubber" ? 1.12 : 1,
+      trail: [], mirrorDone: false, healCount: 0
+    };
+    B.balls = [b];
+    B.phase = "fly"; B.shotTime = 0; B.power = 0; B.shieldGain = 0; B.gold = 0; B.combo = 0;
+    B.maxCombo = 0; B.hitCount = 0; B.critCount = 0; B.poison = 0; B.frost = 0;
+    B.floats = []; B.particles = []; B.stuckT = 0; B.lastPower = 0;
+    B.shotPowerBuff = B.nextPowerBuff; B.nextPowerBuff = 0;
+    run.stats.shots++;
+    B.shotIndex++;
+    // 영웅 패시브 / 유물
+    if (fx.shotShield) BB.addShield(fx.shotShield);
+    if (run.heroId === "bram") BB.addShield(3);
+    if (run.heroId === "lumi" && Math.random() < 0.3) {
+      const cand = B.pegs.filter(p => p.alive && p.type === "normal");
+      if (cand.length) { const p = pick(cand); p.type = "crit"; BB.burst(p.x, p.y, "#ffcf4d", 14); }
+    }
+    if (def.special === "light") {
+      const cand = B.pegs.filter(p => p.alive && p.type === "normal");
+      cand.sort(() => Math.random() - 0.5).slice(0, 3).forEach(p => p.type = "crit");
+    }
+    if (BB.audio) BB.audio.launch();
+    B.aim = null;
+    return true;
+  };
+
+  BB.addShield = function (n) {
+    const B = BB.battle, run = BB.run;
+    B.shieldGain += n; run.shield += n;
+    B.floats.push({ x: B.launcher.x, y: B.launcher.y - 30, text: "🛡+" + n, color: "#9fd0ff", life: 0.9, vy: -38 });
+  };
+
+  /* ------------------------------------------------ 물리 */
+  function pegColor(B, p) {
+    const z = BB.ZONES[B.zone];
+    if (p.type === "crit") return "#ffcf4d";
+    if (p.type === "refresh") return "#5fe8a8";
+    if (p.type === "bomb") return "#8a5a3a";
+    if (p.type === "shield") return "#6fa8ff";
+    if (p.type === "coin") return "#ffd76a";
+    if (p.type === "crystal") return "#bff4ff";
+    if (p.type === "lava") return "#ff7a3a";
+    return z.peg[Math.abs((p.x * 7 + p.y * 3) | 0) % z.peg.length];
+  }
+
+  function hitPeg(B, ball, p, stats) {
+    if (!p.alive) return false;
+    const run = BB.run;
+    const fx = BB.fx(run);
+    let mult = ball.main ? 1 : 0.6;
+    if (ball.comet) mult *= (1 + ball.comet * 0.12);
+    let base = (ball.dmg + fx.pegBonus + B.shotPowerBuff) * mult;
+    let isCrit = false, isSpecial = p.type;
+
+    // 거울 구슬: 특수 효과 2배
+    const mirror = ball.special === "mirror" && !ball.mirrorDone;
+
+    if (p.type === "crit") {
+      isCrit = true;
+      B.critCount++;
+    }
+    if (p.type === "crystal") {
+      p.hp -= 1;
+      BB.burst(p.x, p.y, "#bff4ff", 10);
+      if (p.hp > 0) { BB.floatText(B, p.x, p.y - 12, "단단!", "#bff4ff"); return true; }
+    }
+    if (p.type === "bomb") {
+      p.hp -= ball.special === "mirror" ? 2 : 1;
+      if (p.hp > 0) {
+        BB.burst(p.x, p.y, "#ffb066", 12);
+        BB.floatText(B, p.x, p.y - 12, "쾅!", "#ffb066");
+        B.power += base * 0.6;
+        return true;
+      }
+    }
+
+    p.alive = false;
+    p.born = 0;
+    ball.hits++;
+    B.hitCount++;
+    B.combo++;
+    B.maxCombo = Math.max(B.maxCombo, B.combo);
+    run.stats.maxCombo = Math.max(run.stats.maxCombo, B.maxCombo);
+
+    let dmg = base;
+    if (p.type === "crit") {
+      const critMul = (run.heroId === "kai" ? 2.6 : 2.0) + fx.critAdd;
+      dmg = base * critMul;
+      B.critCount += (run.stats ? 0 : 0);
+      run.stats.crits++;
+    }
+    if (p.type === "coin") { B.gold += 3 * (mirror ? 2 : 1); }
+    if (p.type === "shield") { BB.addShield(2 * (mirror ? 2 : 1)); }
+    if (p.type === "refresh") {
+      let n = 0;
+      B.pegs.forEach(q => { if (!q.alive) { q.alive = true; q.hp = q.type === "bomb" ? 2 : 1; q.born = 0.5; n++; } });
+      if (n) { BB.floatText(B, p.x, p.y - 16, "부활!", "#5fe8a8"); BB.burst(p.x, p.y, "#5fe8a8", 18); }
+    }
+    if (p.type === "lava") {
+      BB.damage(run, 2);
+      BB.floatText(B, p.x, p.y - 14, "화상 -2", "#ff7a3a");
+      B.flash = 0.25;
+    }
+    if (p.type === "bomb") {
+      const bd = (8 + B.shotPowerBuff) * fx.bombMul * (mirror ? 2 : 1);
+      B.pegs.forEach(q => {
+        if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 92) {
+          q.alive = false; B.power += (7 + fx.pegBonus) * mult; B.combo++; B.hitCount++;
+          BB.burst(q.x, q.y, "#ffb066", 8);
+        }
+      });
+      BB.burst(p.x, p.y, "#ff8a3a", 26);
+      B.shake = Math.max(B.shake, 7);
+      if (BB.audio) BB.audio.boom();
+      B.enemyBomb = (B.enemyBomb || 0) + Math.round(bd);
+    }
+
+    // 구슬 특수효과
+    if (ball.special === "chain") {
+      const near = B.pegs.filter(q => q.alive && q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 110).slice(0, 2);
+      near.forEach(q => {
+        q.alive = false;
+        const cd = base * 0.7;
+        B.power += cd; B.combo++; B.hitCount++;
+        BB.burst(q.x, q.y, "#ffe066", 10);
+        B.arcs = B.arcs || []; B.arcs.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, life: 0.22 });
+        if (BB.audio) BB.audio.note(B.combo);
+      });
+    }
+    if (ball.special === "flame" && ball.hits === 1) {
+      B.pegs.forEach(q => {
+        if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 88) {
+          q.alive = false; B.power += (base * 0.5); B.combo++; B.hitCount++;
+          BB.burst(q.x, q.y, "#ff9a4a", 7);
+        }
+      });
+      BB.burst(p.x, p.y, "#ff7a2a", 22);
+    }
+    if (ball.special === "split" && !ball.splitDone) {
+      ball.splitDone = true;
+      for (let s = -1; s <= 1; s += 2) {
+        const a = Math.atan2(ball.vy, ball.vx) + s * 0.55;
+        const sp = Math.hypot(ball.vx, ball.vy) * 0.85;
+        B.balls.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 6, alive: true,
+          main: false, dmg: ball.dmg, special: null, color: ball.color, hits: 0, pierce: 0,
+          split: false, splitDone: true, comet: 0, gmul: 1, bounce: 1, trail: [], healCount: 0 });
+      }
+    }
+    if (ball.special === "bat") {
+      ball.healCount++;
+      if (ball.healCount % 4 === 0) {
+        BB.heal(run, 2);
+        BB.floatText(B, B.launcher.x, B.launcher.y - 40, "+2 HP", "#7ee06a");
+      }
+    }
+    if (ball.special === "shield") BB.addShield(1);
+    if (ball.special === "coin") { B.gold += 1; }
+    if (ball.special === "drill") B.gold += 1;
+    if (ball.special === "comet") ball.comet++;
+    if (ball.special === "echo") {
+      ball.echo++;
+      if (ball.echo % 3 === 0) { B.power += (ball.lastHit || base) * 0.5; BB.floatText(B, p.x, p.y - 22, "메아리", "#c58bff"); }
+    }
+    if (ball.special === "mirror" && !ball.mirrorDone && p.type !== "normal") ball.mirrorDone = true;
+
+    ball.lastHit = dmg;
+    B.power += dmg;
+    B.lastPower = dmg;
+
+    BB.floatText(B, p.x + rnd(-6, 6), p.y - 10, "+" + Math.round(dmg), isCrit ? "#ffd23a" : "#fff6dc", isCrit);
+    BB.burst(p.x, p.y, pegColor(B, p), isCrit ? 20 : 9);
+    if (isCrit) { B.flash = Math.max(B.flash, 0.28); B.shake = Math.max(B.shake, 5); }
+    if (B.combo % 6 === 0) B.shake = Math.max(B.shake, 2.5);
+    if (BB.audio) BB.audio.note(B.combo, isCrit);
+    return true;
+  }
+
+  function bump(G, x, y, gain) {
+    G.power += gain; G.combo++;
+    BB.burst(x, y, "#9fe8ff", 8);
+    BB.floatText(G, x, y - 12, "+" + gain.toFixed(0), "#9fe8ff");
+    if (BB.audio) BB.audio.note(G.combo);
+  }
+
+  function stepPhysics(B, dt) {
+    const fx = BB.fx(BB.run);
+    const balls = B.balls;
+    for (const b of balls) {
+      if (!b.alive) continue;
+      b.vy += (780 + (B.shotTime > 3.0 ? (B.shotTime - 3.0) * 300 : 0)) * b.gmul * dt;
+      if (B.shotTime > 3.2) { b.vx *= (1 - 0.18 * dt); }
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 2100) { b.vx *= 2100 / sp; b.vy *= 2100 / sp; }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      // 벽
+      const pad = 10;
+      if (b.x < pad + b.r) { b.x = pad + b.r; b.vx = Math.abs(b.vx) * 0.94 * b.bounce; BB.burst(b.x, b.y, "#9fb8d8", 4); }
+      if (b.x > B.w - pad - b.r) { b.x = B.w - pad - b.r; b.vx = -Math.abs(b.vx) * 0.94 * b.bounce; BB.burst(b.x, b.y, "#9fb8d8", 4); }
+      if (b.y < 12 + b.r) { b.y = 12 + b.r; b.vy = Math.abs(b.vy) * 0.9 * b.bounce; }
+      // 회전 막대
+      for (const bar of B.bars) {
+        for (let k = 0; k < bar.n; k++) {
+          const t = k / (bar.n - 1) - 0.5;
+          const x = bar.cx + Math.cos(bar.ang) * bar.len * t;
+          const y = bar.cy + Math.sin(bar.ang) * bar.len * t;
+          const d = Math.hypot(b.x - x, b.y - y);
+          if (d < b.r + 7) {
+            const nx = (b.x - x) / (d || 1), ny = (b.y - y) / (d || 1);
+            b.x = x + nx * (b.r + 8); b.y = y + ny * (b.r + 8);
+            const dot = b.vx * nx + b.vy * ny;
+            b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
+            b.vx *= 0.98; b.vy *= 0.98;
+            bump(B, x, y, 3 + (fx.obstacleDmg || 0));
+            break;
+          }
+        }
+      }
+      // 범퍼
+      for (const bp of B.bumpers) {
+        const d = Math.hypot(b.x - bp.x, b.y - bp.y);
+        if (d < b.r + bp.r) {
+          const nx = (b.x - bp.x) / (d || 1), ny = (b.y - bp.y) / (d || 1);
+          b.x = bp.x + nx * (b.r + bp.r + 1); b.y = bp.y + ny * (b.r + bp.r + 1);
+          const dot = b.vx * nx + b.vy * ny;
+          b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
+          b.vx *= 1.06; b.vy *= 1.06;
+          bump(B, bp.x, bp.y, 3 + (fx.obstacleDmg || 0));
+        }
+      }
+      // 텔레포트
+      for (const g of B.gates) {
+        for (const [from, to] of [[g.a, g.b], [g.b, g.a]]) {
+          if (Math.hypot(b.x - from.x, b.y - from.y) < 14 + b.r) {
+            b.x = to.x; b.y = to.y;
+            BB.burst(from.x, from.y, "#c58bff", 12); BB.burst(to.x, to.y, "#c58bff", 12);
+            if (BB.audio) BB.audio.warp();
+            break;
+          }
+        }
+      }
+      // 페그
+      for (const p of B.pegs) {
+        if (!p.alive) continue;
+        const rr = b.r + p.r;
+        const dx = b.x - p.x, dy = b.y - p.y;
+        if (dx * dx + dy * dy < rr * rr) {
+          const d = Math.hypot(dx, dy) || 1;
+          const nx = dx / d, ny = dy / d;
+          b.x = p.x + nx * (rr + 0.5); b.y = p.y + ny * (rr + 0.5);
+          const dot = b.vx * nx + b.vy * ny;
+          if (dot < 0) {
+            if (b.pierce > 0) { b.pierce--; }
+            else {
+              b.vx -= 2 * dot * nx * 0.965 * b.bounce;
+              b.vy -= 2 * dot * ny * 0.965 * b.bounce;
+              b.vx *= 1.005; b.vy *= 1.005;
+            }
+          }
+          hitPeg(B, b, p, {});
+          break;
+        }
+      }
+      // 바닥
+      if (b.y > B.h + 40) b.alive = false;
+    }
+    // 회수 조건
+    const anyAlive = B.balls.some(b => b.alive);
+    const slow = B.balls.every(b => !b.alive || (Math.hypot(b.vx, b.vy) < 34));
+    if (slow) B.stuckT = (B.stuckT || 0) + dt; else B.stuckT = 0;
+    if (B.stuckT > 0.55) {
+      B.balls.forEach(b => { if (b.alive) { b.vy = -Math.max(180, Math.abs(b.vy)); b.vx += rnd(-70, 70); } });
+      B.stuckT = 0;
+    }
+    if (!anyAlive || B.shotTime > 7.2) {
+      B.phase = "resolve";
+      B.balls.forEach(b => { b.alive = false; });
+    }
+  }
+
+  /* ------------------------------------------------ 이펙트 */
+  BB.floatText = function (B, x, y, text, color, big) {
+    B.floats.push({ x, y, text, color: color || "#fff", life: 0.85, vy: -46, big: !!big });
+  };
+
+  BB.burst = function (x, y, color, n) {
+    const B = BB.battle; if (!B) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, s = rnd(30, 180);
+      B.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, color, life: rnd(0.28, 0.6), max: 0.6, r: rnd(1, 3) });
+    }
+    if (B.particles.length > 320) B.particles.splice(0, B.particles.length - 320);
+  };
+
+  /* ------------------------------------------------ 스텝 */
+  BB.step = function (dt) {
+    const B = BB.battle; if (!B) return;
+    if (B.hitstop > 0) { B.hitstop -= dt; dt *= 0.15; }
+    if (B.phase === "aim") {
+      B.time += dt;
+      B.pegs.forEach(p => { if (p.born > 0) p.born = Math.max(0, p.born - dt); });
+    } else if (B.phase === "fly") {
+      B.shotTime += dt;
+      B.time += dt;
+      const n = 3;
+      for (let i = 0; i < n; i++) stepPhysics(B, Math.min(dt, 0.033) / n);
+      B.bars.forEach(bar => bar.ang += bar.speed * dt);
+      if (B.shotTime > 0.05) B.trail.push({ x: B.balls[0].x, y: B.balls[0].y, life: 0.5 });
+      if (B.trail.length > 26) B.trail.shift();
+      B.trail.forEach(t => t.life -= dt);
+      B.trail = B.trail.filter(t => t.life > 0);
+      B.shake *= Math.pow(0.02, dt);
+      if (B.phase === "resolve" && !B.ended) {
+        B.ended = true;
+        if (BB.hooks && BB.hooks.shotResolved) BB.hooks.shotResolved();
+      }
+    }
+    B.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.life -= dt; });
+    B.particles = B.particles.filter(p => p.life > 0);
+    B.floats.forEach(f => { f.y += f.vy * dt; f.vy *= 0.96; f.life -= dt; });
+    B.floats = B.floats.filter(f => f.life > 0);
+    if (B.arcs) { B.arcs.forEach(a => a.life -= dt); B.arcs = B.arcs.filter(a => a.life > 0); }
+    if (B.flash > 0) B.flash = Math.max(0, B.flash - dt * 2.2);
+    B.pegs.forEach(p => { if (p.born > 0) p.born = Math.max(0, p.born - dt); });
+  };
+
+  /* ------------------------------------------------ 조준 예측 */
+  BB.predict = function (aim) {
+    const B = BB.battle; if (!B || !aim) return null;
+    const fx = BB.fx(BB.run);
+    const speed = (520 + 660 * aim.power) * (1 + fx.speedMul) * (B.ballSpeedMul || 1);
+    let x = B.launcher.x, y = B.launcher.y - 4;
+    let vx = aim.dx * speed, vy = aim.dy * speed;
+    const pts = [{ x, y }];
+    let firstHit = null, bounces = 0;
+    const maxBounces = 1 + (fx.predict || 0);
+    let t = 0, dt = 1 / 90;
+    while (t < 2.4 && bounces <= maxBounces) {
+      t += dt;
+      vy += 780 * dt;
+      x += vx * dt; y += vy * dt;
+      if (x < 18) { x = 18; vx = Math.abs(vx) * 0.94; bounces++; break; }
+      if (x > B.w - 18) { x = B.w - 18; vx = -Math.abs(vx) * 0.94; bounces++; break; }
+      if (y < 20) { y = 20; vy = Math.abs(vy) * 0.9; bounces++; break; }
+      let hit = null;
+      for (const p of B.pegs) {
+        if (!p.alive) continue;
+        if (Math.hypot(x - p.x, y - p.y) < 8 + p.r) { hit = p; break; }
+      }
+      if (hit) {
+        if (!firstHit) firstHit = hit;
+        if (bounces >= maxBounces) break;
+        const dx = x - hit.x, dy = y - hit.y, d = Math.hypot(dx, dy) || 1;
+        const nx = dx / d, ny = dy / d, dot = vx * nx + vy * ny;
+        vx -= 2 * dot * nx * 0.9; vy -= 2 * dot * ny * 0.9;
+        x = hit.x + nx * (8 + hit.r + 1); y = hit.y + ny * (8 + hit.r + 1);
+        bounces++;
+      }
+      if (y > B.h + 10) break;
+      if (pts.length < 2 || Math.hypot(x - pts[pts.length - 1].x, y - pts[pts.length - 1].y) > 11) pts.push({ x, y });
+    }
+    return { pts, firstHit };
+  };
+
+  /* ------------------------------------------------ 보드 렌더 */
+  function S0time() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
+  function drawPeg(ctx, B, p) {
+    if (!p.alive) return;
+    const c = pegColor(B, p);
+    const pulse = p.born > 0 ? 1 + p.born * 0.7 : 1;
+    const r = p.r * pulse;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // glow
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (p.type === "normal") {
+      // 보석(다이아) 형태
+      ctx.fillStyle = "rgba(26,18,42,0.95)";
+      ctx.beginPath(); ctx.moveTo(0, -r - 2); ctx.lineTo(r + 2, 0); ctx.lineTo(0, r + 2); ctx.lineTo(-r - 2, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.beginPath(); ctx.moveTo(0, -r + 1); ctx.lineTo(r * 0.45, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath(); ctx.moveTo(0, r - 1); ctx.lineTo(r * 0.55, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = "rgba(26,18,42,0.95)";
+      ctx.beginPath(); ctx.arc(0, 0, r + 1.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(0, 0, r + 0.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.beginPath(); ctx.arc(-r * 0.32, -r * 0.34, r * 0.38, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    if (p.type !== "normal") {
+      const ic = { crit: "ball_light", refresh: "r_leaf", bomb: "r_bomb", shield: "ball_shield", coin: "ball_coin", crystal: "r_crystal", lava: "ball_flame" }[p.type];
+      const im = BB.img(ic);
+      if (im && im.complete && im.naturalWidth) {
+        const s = 15;
+        ctx.drawImage(im, p.x - s / 2, p.y - s / 2, s, s);
+      }
+      if (p.type === "bomb") {
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 8px Galmuri11, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(String(p.hp), p.x, p.y - 9);
+      }
+    }
+  }
+
+  BB.drawBoard = function (ctx, dt) {
+    const B = BB.battle; if (!B) return;
+    const w = B.w, h = B.h;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    const sh = B.shake;
+    if (sh > 0.2) ctx.translate(rnd(-sh, sh), rnd(-sh, sh));
+    // 배경
+    const tex = BB.img("tex_" + BB.ZONES[B.zone].key);
+    if (tex && tex.complete) ctx.drawImage(tex, 0, 0, w, h);
+    else { ctx.fillStyle = "#22203f"; ctx.fillRect(0, 0, w, h); }
+
+    // 하단 발사대
+    ctx.fillStyle = "rgba(10,8,24,0.55)";
+    ctx.beginPath();
+    ctx.moveTo(0, h - 78); ctx.quadraticCurveTo(w / 2, h - 112, w, h - 78);
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    // 발사대 그림자
+    const L = B.launcher;
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(L.x, L.y + 16, 34, 8, 0, 0, TAU); ctx.fill();
+
+    // 텔레포트 게이트
+    B.gates.forEach(g => {
+      [g.a, g.b].forEach((p, i) => {
+        ctx.save(); ctx.translate(p.x, p.y);
+        ctx.strokeStyle = "rgba(197,139,255,0.9)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = "rgba(197,139,255,0.4)";
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.stroke();
+        ctx.fillStyle = "rgba(197,139,255,0.18)";
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, TAU); ctx.fill();
+        ctx.restore();
+      });
+    });
+
+    // 회전 막대
+    B.bars.forEach(bar => {
+      for (let k = 0; k < bar.n; k++) {
+        const t = k / (bar.n - 1) - 0.5;
+        const x = bar.cx + Math.cos(bar.ang) * bar.len * t;
+        const y = bar.cy + Math.sin(bar.ang) * bar.len * t;
+        ctx.fillStyle = "rgba(20,14,30,0.85)";
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#d8a13c";
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.beginPath(); ctx.arc(x - 2, y - 2, 2.4, 0, TAU); ctx.fill();
+      }
+    });
+
+    // 범퍼
+    B.bumpers.forEach(bp => {
+      ctx.save(); ctx.translate(bp.x, bp.y);
+      const pu = 0.5 + Math.sin(S0time() * 3 + bp.x) * 0.5;
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = "#8fe8ff";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r + 7, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(18,12,30,0.95)";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r + 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#2f6fa8";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#6fd3ff";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r - 3, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#d8f8ff";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r - 7, 0, TAU); ctx.fill();
+      // 별 모양
+      ctx.fillStyle = "#2f6fa8";
+      for (let i = 0; i < 4; i++) {
+        const a = i / 4 * TAU;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (bp.r - 4), Math.sin(a) * (bp.r - 4), 2.2, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // 페그
+    B.pegs.forEach(p => drawPeg(ctx, B, p));
+
+    // 파티클
+    B.particles.forEach(p => {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    });
+    ctx.globalAlpha = 1;
+
+    // 번개 아크
+    if (B.arcs) B.arcs.forEach(a => {
+      ctx.strokeStyle = "rgba(255,235,120," + clamp(a.life / 0.22, 0, 1) + ")";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x1, a.y1);
+      const mx = (a.x1 + a.x2) / 2 + rnd(-6, 6), my = (a.y1 + a.y2) / 2 + rnd(-6, 6);
+      ctx.quadraticCurveTo(mx, my, a.x2, a.y2);
+      ctx.stroke();
+    });
+
+    // 조준선
+    if (B.phase === "aim" && B.aim) {
+      const pr = BB.predict(B.aim);
+      if (pr) {
+        pr.pts.forEach((pt, i) => {
+          const a = 0.75 * (1 - i / pr.pts.length);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = i === 0 ? "#ffffff" : "#ffe9a8";
+          const s = i === 0 ? 4 : 3.2;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, s, 0, TAU); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        if (pr.firstHit) {
+          ctx.strokeStyle = "rgba(255,230,150,0.95)";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(pr.firstHit.x, pr.firstHit.y, 13, 0, TAU); ctx.stroke();
+          ctx.strokeStyle = "rgba(255,230,150,0.35)";
+          ctx.beginPath(); ctx.arc(pr.firstHit.x, pr.firstHit.y, 17, 0, TAU); ctx.stroke();
+        }
+      }
+      // 고스트 볼
+      const back = Math.min(46, 16 + B.aim.power * 34);
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = BB.currentBall() ? BB.BALL[BB.currentBall().id].color : "#7ee0ff";
+      ctx.beginPath(); ctx.arc(L.x - B.aim.dx * back, L.y - B.aim.dy * back, 8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(L.x - B.aim.dx * back, L.y - B.aim.dy * back, 8, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      // 파워 게이지
+      const pw = B.aim.power;
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(L.x - 46, L.y + 26, 92, 8);
+      ctx.fillStyle = pw > 0.8 ? "#ffd23a" : "#7ee0ff";
+      ctx.fillRect(L.x - 45, L.y + 27, 90 * pw, 6);
+    } else if (B.phase === "aim") {
+      // 기본 안내: 발사대 위 점선 화살표
+      const t = performance.now() / 500;
+      ctx.globalAlpha = 0.55 + Math.sin(t) * 0.2;
+      ctx.strokeStyle = "#ffe9a8"; ctx.lineWidth = 2; ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.moveTo(L.x, L.y - 30); ctx.lineTo(L.x, L.y - 86); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(L.x - 7, L.y - 78); ctx.lineTo(L.x, L.y - 90); ctx.lineTo(L.x + 7, L.y - 78); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 발사대 본체
+    ctx.save(); ctx.translate(L.x, L.y);
+    ctx.fillStyle = "#3a2a5e";
+    ctx.beginPath(); ctx.moveTo(-26, 20); ctx.lineTo(-14, -10); ctx.lineTo(-7, -10); ctx.lineTo(-12, 20); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(26, 20); ctx.lineTo(14, -10); ctx.lineTo(7, -10); ctx.lineTo(12, 20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#6b4bd8";
+    ctx.fillRect(-30, 18, 60, 8);
+    ctx.fillStyle = "#ffcf4d";
+    ctx.fillRect(-8, 18, 16, 8);
+    ctx.restore();
+
+    // 구슬 궤적
+    if (B.phase === "fly") {
+      B.trail.forEach(t => {
+        ctx.globalAlpha = clamp(t.life / 0.5, 0, 1) * 0.26;
+        ctx.fillStyle = "#ffe9a8";
+        ctx.beginPath(); ctx.arc(t.x, t.y, 3.4, 0, TAU); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // 구슬
+    B.balls.forEach(b => {
+      if (!b.alive) return;
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = b.color || "#7ee0ff";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 4, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = b.color || "#7ee0ff";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.beginPath(); ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.38, 0, TAU); ctx.fill();
+      ctx.strokeStyle = "rgba(24,18,40,0.9)"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 1, 0, TAU); ctx.stroke();
+    });
+
+    // 떠오르는 숫자
+    B.floats.forEach(f => {
+      const a = clamp(f.life / 0.85, 0, 1);
+      ctx.globalAlpha = a;
+      ctx.font = (f.big ? "bold 17px" : "bold 13px") + " Galmuri11, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(20,12,34,0.9)";
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+
+    // 보스 기믹 표시
+    if (B.gimmickBurst > 0) {
+      ctx.globalAlpha = B.gimmickBurst;
+      ctx.strokeStyle = "#bff4ff"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(w / 2, h / 2, (1 - B.gimmickBurst) * w * 0.7, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      B.gimmickBurst -= 0.02 * dt * 60;
+    }
+    // 화면 플래시
+    if (B.flash > 0) {
+      ctx.fillStyle = "rgba(255,250,220," + B.flash + ")";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  };
+
+  BB.currentBall = function () {
+    const run = BB.run; if (!run) return null;
+    return run.balls[run.ballSel || 0] || run.balls[0];
+  };
+
+  BB.nextShot = function () {
+    const B = BB.battle; if (!B) return;
+    B.phase = "aim"; B.ended = false; B.balls = []; B.aim = null;
+    B.shotTime = 0; B.power = 0; B.shieldGain = 0; B.gold = 0; B.combo = 0;
+    B.stuckT = 0; B.trail = [];
+    B.pegs.forEach(p => { if (p.born > 0) p.born = Math.max(0, p.born - 0.1); });
+    // 페그 보충
+    const alive = B.pegs.filter(p => p.alive).length;
+    if (!B.refillAt || B.pegs.length === 0) B.refillAt = 12;
+    if (alive < B.pegs.length * 0.45) {
+      let n = 0;
+      B.pegs.forEach(p => { if (!p.alive && n < 14) { p.alive = true; p.hp = p.type === "bomb" ? 2 : 1; p.born = 0.6; n++; } });
+    }
+  };
+})();
