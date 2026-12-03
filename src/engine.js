@@ -366,8 +366,8 @@
     B.shotIndex++;
     // 영웅 패시브 / 유물
     if (fx.shotShield) BB.addShield(fx.shotShield);
-    if (run.heroId === "bram") BB.addShield(2);
-    if (run.heroId === "lumi" && Math.random() < 0.3) {
+    if (run.heroId === "bram") BB.addShield(Math.max(0, Math.min(2, 8 - run.shield)));
+    if (run.heroId === "lumi" && Math.random() < 0.35) {
       const cand = B.pegs.filter(p => p.alive && p.type === "normal");
       if (cand.length) { const p = pick(cand); p.type = "crit"; BB.burst(p.x, p.y, "#ffcf4d", 14); }
     }

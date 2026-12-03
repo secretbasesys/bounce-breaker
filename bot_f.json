@@ -1,0 +1,58 @@
+[
+ {
+  "hero": "bram",
+  "asc": 4,
+  "win": false,
+  "lose": true,
+  "zone": 1,
+  "maxHp": 0,
+  "shots": 87,
+  "combo": 69,
+  "secs": 23.1,
+  "errors": 0,
+  "stuck": "",
+  "depth": 0
+ },
+ {
+  "hero": "bram",
+  "asc": 5,
+  "win": true,
+  "lose": false,
+  "zone": 2,
+  "maxHp": 0,
+  "shots": 106,
+  "combo": 65,
+  "secs": 32.0,
+  "errors": 0,
+  "stuck": "",
+  "depth": 0
+ },
+ {
+  "hero": "kai",
+  "asc": 4,
+  "win": false,
+  "lose": true,
+  "zone": 2,
+  "maxHp": 0,
+  "shots": 104,
+  "combo": 125,
+  "secs": 32.8,
+  "errors": 0,
+  "stuck": "",
+  "depth": 0
+ },
+ {
+  "hero": "kai",
+  "asc": 5,
+  "win": false,
+  "lose": true,
+  "zone": 2,
+  "maxHp": 0,
+  "shots": 124,
+  "combo": 65,
+  "secs": 34.3,
+  "errors": 0,
+  "stuck": "",
+  "depth": 0
+ }
+]

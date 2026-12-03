@@ -1,6 +1,6 @@
 /* 바운스 브레이커 — 데이터 */
 window.BB = window.BB || {};
-BB.VERSION = "v1.2.0";
+BB.VERSION = "v1.3.0";
 
 /* ------------------------------------------------------------ 팔레트/구역 */
 BB.ZONES = [
@@ -26,7 +26,7 @@ BB.HEROES = [
   {
     id: "lumi", name: "루미", title: "연금술사", sprite: "h_lumi", hp: 70, color: "#8f7bf0",
     balls: ["magic", "split"],
-    passive: "연금 폭발", passiveDesc: "매 샷 시작 시 30% 확률로 무작위 페그 1개가 황금 별이 된다.",
+    passive: "연금 폭발", passiveDesc: "매 샷 시작 시 35% 확률로 무작위 페그 1개가 황금 별이 된다.",
     desc: "물약 한 병이면 무엇이든 될 수 있다고 믿는 명랑한 연금술사.",
     shot: "orb"
   },
@@ -38,9 +38,9 @@ BB.HEROES = [
     shot: "fire"
   },
   {
-    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 70, color: "#ffcf4d",
+    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 74, color: "#ffcf4d",
     balls: ["chain", "pierce"],
-    passive: "전격 추적", passiveDesc: "한 샷에서 5콤보를 달성하면 번개가 다른 적 1명을 추가로 때린다(피해 9).",
+    passive: "전격 추적", passiveDesc: "한 샷에서 4콤보를 달성하면 번개가 다른 적 1명을 추가로 때린다(피해 11).",
     desc: "바람보다 빠른 화살을 쏘는 궁수. 번개줄을 타고 숨는다.",
     shot: "bolt"
   },
@@ -70,7 +70,7 @@ BB.BALLS = [
     desc: "페그를 맞힐 때마다 방어막 +1을 얻는다.", special: "shield" },
   { id: "bat", name: "흡혈 박쥐탄", icon: "ball_bat", color: "#a78bfa", dmg: 1.8, price: 65,
     desc: "4번째 충돌마다 체력을 2 회복한다.", special: "bat" },
-  { id: "boulder", name: "거대 바위탄", icon: "ball_boulder", color: "#b3bfd4", dmg: 5.0, price: 70,
+  { id: "boulder", name: "거대 바위탄", icon: "ball_boulder", color: "#b3bfd4", dmg: 4.4, price: 70,
     desc: "무겁게 가라앉지만 한 방이 묵직하다. 충돌 시 보드가 흔들린다.", special: "boulder" },
   { id: "rubber", name: "도탄 고무탄", icon: "ball_rubber", color: "#ff8fb8", dmg: 1.8, price: 50,
     desc: "아주 잘 튀어 오래 굴러다닌다. 벽에서도 힘을 잃지 않는다.", special: "rubber" },

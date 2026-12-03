@@ -1018,7 +1018,7 @@
     // 피해 적용
     hitEnemyByIndex(B.enemies.indexOf(target), dmg, true);
     // 린 패시브: 5콤보 이상이면 번개가 다른 적을 한 번 더 때린다
-    if (run.heroId === "rin" && (B.maxCombo || 0) >= 5) {
+    if (run.heroId === "rin" && (B.maxCombo || 0) >= 4) {
       const others = B.enemies.filter(e => e.alive && e !== target);
       const victim = others[0] || (target.alive ? target : null);
       if (victim) {
@@ -1027,9 +1027,9 @@
         const sp2 = enemySpots(alive2.length, rect2.width, rect2.height)[alive2.indexOf(victim)];
         if (sp2) {
           S.burstArena(sp2.x, sp2.baseY - sp2.h * 0.45, "#ffe066", 16);
-          arenaFloat(sp2.x, sp2.baseY - sp2.h * 0.55, "번개 -9", "#ffe066", true);
+          arenaFloat(sp2.x, sp2.baseY - sp2.h * 0.55, "번개 -11", "#ffe066", true);
         }
-        hitEnemyByIndex(B.enemies.indexOf(victim), 9, false);
+        hitEnemyByIndex(B.enemies.indexOf(victim), 11, false);
       }
     }
     if (B.enemyBomb) {
