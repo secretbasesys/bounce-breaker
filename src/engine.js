@@ -833,26 +833,21 @@
     B.bumpers.forEach(bp => {
       ctx.save(); ctx.translate(bp.x, bp.y);
       const pu = 0.5 + Math.sin(S0time() * 3 + bp.x) * 0.5;
-      ctx.globalAlpha = 0.25;
-      ctx.fillStyle = "#8fe8ff";
-      ctx.beginPath(); ctx.arc(0, 0, bp.r + 7, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = "#ffcf4d";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r + 8, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1;
+      // 도넛형 범퍼: 구슬과 헷갈리지 않게
       ctx.fillStyle = "rgba(18,12,30,0.95)";
       ctx.beginPath(); ctx.arc(0, 0, bp.r + 2, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#2f6fa8";
-      ctx.beginPath(); ctx.arc(0, 0, bp.r, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#6fd3ff";
-      ctx.beginPath(); ctx.arc(0, 0, bp.r - 3, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#d8f8ff";
-      ctx.beginPath(); ctx.arc(0, 0, bp.r - 7, 0, TAU); ctx.fill();
-      // 별 모양
-      ctx.fillStyle = "#2f6fa8";
-      for (let i = 0; i < 4; i++) {
-        const a = i / 4 * TAU;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * (bp.r - 4), Math.sin(a) * (bp.r - 4), 2.2, 0, TAU);
-        ctx.fill();
-      }
+      ctx.strokeStyle = "#e8a62a"; ctx.lineWidth = bp.r * 0.62;
+      ctx.beginPath(); ctx.arc(0, 0, bp.r - 2, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = "#ffe066"; ctx.lineWidth = bp.r * 0.3;
+      ctx.beginPath(); ctx.arc(0, 0, bp.r - 2, 0, TAU); ctx.stroke();
+      ctx.fillStyle = "rgba(30,20,50,0.9)";
+      ctx.beginPath(); ctx.arc(0, 0, bp.r * 0.36, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#ffe066";
+      ctx.beginPath(); ctx.arc(0, 0, 2 + pu * 1.6, 0, TAU); ctx.fill();
       ctx.restore();
     });
 
