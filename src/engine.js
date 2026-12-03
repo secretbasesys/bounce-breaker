@@ -624,6 +624,8 @@
     if (!anyAlive || B.shotTime > 5.4) {
       B.phase = "resolve";
       B.balls.forEach(b => { b.alive = false; });
+      B.flash = Math.max(B.flash, 0.14);
+      if (BB.audio) BB.audio.drain();
     }
   }
 

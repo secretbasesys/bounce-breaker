@@ -7,6 +7,7 @@
   const ico = (n, c) => `<img src="${url(n)}" class="${c || ""}" alt="">`;
   const clamp = BB.clamp, rnd = BB.rnd, pick = BB.pick;
   const wait = ms => new Promise(r => setTimeout(r, Math.max(16, ms / (S.speed || 1))));
+  const buzz = p => { try { if (navigator.vibrate && !BB.audio.isMuted()) navigator.vibrate(p); } catch (e) {} };
 
   const S = {
     screen: "title", speed: 1, busy: false, battle: null, arena: null, board: null,
@@ -311,7 +312,7 @@
     S.speed = 1;
     S.arenaFloats = []; S.proj = null; S.atkFx = [];
     BattleUI();
-    BB.audio.stopBgm();
+    BB.audio.startBgm(true);
   }
 
   function BattleUI() {
@@ -329,7 +330,7 @@
         </div>
         <div class="arena">
           <canvas id="cvArena"></canvas>
-          <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④ 남은 샷</div>
+          <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④남은샷</div>
           ${B.kind === "boss" ? `<div class="boss-banner"><span class="tag">BOSS</span><b>${B.enemies[0].name}</b><span>${B.enemies[0].gimmick === "crystal" ? "수정 페그를 세운다" : B.enemies[0].gimmick === "rotate" ? "매 턴 보드를 돌린다" : "페그를 용암으로 녹인다"}</span></div>` : B.kind === "elite" ? `<div class="boss-banner"><span class="tag">ELITE</span><b>${B.enemies[0].name}</b><span>강력한 적이 길을 막는다</span></div>` : ""}
         </div>
         <div class="board-wrap">
@@ -928,6 +929,7 @@
     if (!e || !e.alive) return;
     e.hp -= dmg;
     e.hitFlash = 1;
+    if (dmg >= 30) buzz(12);
     const rect = $("#cvArena") ? $("#cvArena").getBoundingClientRect() : { width: 360, height: 180 };
     const alive = B.enemies.filter(q => q.alive);
     const spots = enemySpots(alive.length, rect.width, rect.height);
@@ -984,6 +986,7 @@
         S.heroHurt = 1;
         BShake(6);
         BB.audio.hurt();
+        buzz(28);
         arenaFloat(rect.width * 0.19, rect.height * 0.35, lost > 0 ? "-" + lost : "방어!", lost > 0 ? "#ff9a8a" : "#9fd0ff", true);
         updateHud();
         e.timer = e.every;
@@ -1067,6 +1070,7 @@
     S.busy = true;
     BB.audio.stopBgm();
     BB.audio.win();
+    buzz([0, 40, 50, 40]);
     const gold = Math.round((B.kind === "boss" ? 60 : B.kind === "elite" ? 32 : 18) * (1 + (BB.fx(run).goldMul || 0)));
     BB.gainGold(run, gold);
     BB.heal(run, 6);
@@ -1440,7 +1444,7 @@
         <div class="mhead"><h3>모험이 끝났다</h3></div>
         <div class="mbody">
           <div class="result">
-            <div class="spr">${ico("b_queen")}</div>
+            <div class="spr">${ico(BB.run.hero.sprite)}</div>
             <div class="big">쓰러졌다…</div>
             <div class="sub">${BB.ZONES[BB.run.zone].name} · ${BB.run.stats.kills}마리 처치 · ${BB.run.stats.shots}샷</div>
             <div class="stats">

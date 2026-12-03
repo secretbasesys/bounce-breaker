@@ -282,8 +282,8 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .arena .hint-target {
   position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
-  font-size: 9px; color: #e9ddff; background: rgba(20,12,40,.65); border: 1px solid #6a4bd8;
-  padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: normal; max-width: 92%; text-align: center;
+  font-size: 8.5px; color: #e9ddff; background: rgba(16,10,32,.8); border: 0;
+  padding: 3px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; width: max-content; max-width: 96%; text-align: center;
 }
 
 .board-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px; }
@@ -793,7 +793,7 @@ BB.TIPS = [
 (function () {
   const BB = window.BB;
   let ctx = null, master = null, sfxGain = null, musicGain = null;
-  let muted = false, musicOn = true, bgmTimer = null, bgmStep = 0;
+  let muted = false, musicOn = true, bgmTimer = null, bgmStep = 0, bgmFast = null;
   try { muted = localStorage.getItem("bb_mute") === "1"; } catch (e) {}
 
   const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.7, 1318.5];
@@ -851,6 +851,7 @@ BB.TIPS = [
     launch() { noise(0.16, 0.12, 700, 0.7); tone(220, 0.12, "sine", 0.09, 0.6); },
     bump() { tone(180, 0.08, "square", 0.08, 1.2); },
     boom() { noise(0.34, 0.34, 260, 0.5); tone(90, 0.34, "sine", 0.26, 0.5); },
+    drain() { tone(300, 0.18, 'sine', 0.08, 0.55); noise(0.12, 0.06, 600, 0.8); },
     warp() { tone(600, 0.18, "sine", 0.12, 2.2); tone(900, 0.14, "triangle", 0.07, 1.4); },
     shoot() { noise(0.1, 0.14, 1500, 0.9); tone(520, 0.18, "sawtooth", 0.06, 0.5); },
     impact() { noise(0.22, 0.26, 380, 0.6); tone(110, 0.24, "square", 0.12, 0.5); },
@@ -861,12 +862,16 @@ BB.TIPS = [
     win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.24, "triangle", 0.12), i * 110)); },
     lose() { [392, 330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, 0.3, "sine", 0.12), i * 150)); },
     level() { [392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, "square", 0.08), i * 80)); },
-    startBgm() {
+    startBgm(fast) {
       if (!musicOn || muted) return;
       const c = ensure(); if (!c) return;
-      if (bgmTimer) return;
-      const seq = [0, 2, 4, 2, 5, 4, 2, 1, 0, 2, 4, 7, 5, 4, 2, 0];
-      const bass = [130.8, 130.8, 174.6, 196.0];
+      if (bgmTimer) {
+        if (bgmFast === !!fast) return;
+        clearInterval(bgmTimer); bgmTimer = null;
+      }
+      bgmFast = !!fast;
+      const seq = fast ? [0, 4, 2, 4, 5, 4, 7, 4, 0, 4, 2, 4, 7, 5, 4, 2] : [0, 2, 4, 2, 5, 4, 2, 1, 0, 2, 4, 7, 5, 4, 2, 0];
+      const bass = fast ? [130.8, 196.0, 174.6, 196.0] : [130.8, 130.8, 174.6, 196.0];
       bgmStep = 0;
       bgmTimer = setInterval(() => {
         if (!ctx || ctx.state !== "running" || muted) return;
@@ -887,7 +892,7 @@ BB.TIPS = [
           b.connect(bg); bg.connect(musicGain); b.start(); b.stop(ctx.currentTime + 0.55);
         }
         bgmStep++;
-      }, 260);
+      }, fast ? 195 : 260);
     },
     stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
   };
@@ -1520,6 +1525,8 @@ BB.TIPS = [
     if (!anyAlive || B.shotTime > 5.4) {
       B.phase = "resolve";
       B.balls.forEach(b => { b.alive = false; });
+      B.flash = Math.max(B.flash, 0.14);
+      if (BB.audio) BB.audio.drain();
     }
   }
 
@@ -1912,6 +1919,7 @@ BB.TIPS = [
   const ico = (n, c) => `<img src="${url(n)}" class="${c || ""}" alt="">`;
   const clamp = BB.clamp, rnd = BB.rnd, pick = BB.pick;
   const wait = ms => new Promise(r => setTimeout(r, Math.max(16, ms / (S.speed || 1))));
+  const buzz = p => { try { if (navigator.vibrate && !BB.audio.isMuted()) navigator.vibrate(p); } catch (e) {} };
 
   const S = {
     screen: "title", speed: 1, busy: false, battle: null, arena: null, board: null,
@@ -2216,7 +2224,7 @@ BB.TIPS = [
     S.speed = 1;
     S.arenaFloats = []; S.proj = null; S.atkFx = [];
     BattleUI();
-    BB.audio.stopBgm();
+    BB.audio.startBgm(true);
   }
 
   function BattleUI() {
@@ -2234,7 +2242,7 @@ BB.TIPS = [
         </div>
         <div class="arena">
           <canvas id="cvArena"></canvas>
-          <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④ 남은 샷</div>
+          <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④남은샷</div>
           ${B.kind === "boss" ? `<div class="boss-banner"><span class="tag">BOSS</span><b>${B.enemies[0].name}</b><span>${B.enemies[0].gimmick === "crystal" ? "수정 페그를 세운다" : B.enemies[0].gimmick === "rotate" ? "매 턴 보드를 돌린다" : "페그를 용암으로 녹인다"}</span></div>` : B.kind === "elite" ? `<div class="boss-banner"><span class="tag">ELITE</span><b>${B.enemies[0].name}</b><span>강력한 적이 길을 막는다</span></div>` : ""}
         </div>
         <div class="board-wrap">
@@ -2833,6 +2841,7 @@ BB.TIPS = [
     if (!e || !e.alive) return;
     e.hp -= dmg;
     e.hitFlash = 1;
+    if (dmg >= 30) buzz(12);
     const rect = $("#cvArena") ? $("#cvArena").getBoundingClientRect() : { width: 360, height: 180 };
     const alive = B.enemies.filter(q => q.alive);
     const spots = enemySpots(alive.length, rect.width, rect.height);
@@ -2889,6 +2898,7 @@ BB.TIPS = [
         S.heroHurt = 1;
         BShake(6);
         BB.audio.hurt();
+        buzz(28);
         arenaFloat(rect.width * 0.19, rect.height * 0.35, lost > 0 ? "-" + lost : "방어!", lost > 0 ? "#ff9a8a" : "#9fd0ff", true);
         updateHud();
         e.timer = e.every;
@@ -2972,6 +2982,7 @@ BB.TIPS = [
     S.busy = true;
     BB.audio.stopBgm();
     BB.audio.win();
+    buzz([0, 40, 50, 40]);
     const gold = Math.round((B.kind === "boss" ? 60 : B.kind === "elite" ? 32 : 18) * (1 + (BB.fx(run).goldMul || 0)));
     BB.gainGold(run, gold);
     BB.heal(run, 6);
@@ -3345,7 +3356,7 @@ BB.TIPS = [
         <div class="mhead"><h3>모험이 끝났다</h3></div>
         <div class="mbody">
           <div class="result">
-            <div class="spr">${ico("b_queen")}</div>
+            <div class="spr">${ico(BB.run.hero.sprite)}</div>
             <div class="big">쓰러졌다…</div>
             <div class="sub">${BB.ZONES[BB.run.zone].name} · ${BB.run.stats.kills}마리 처치 · ${BB.run.stats.shots}샷</div>
             <div class="stats">
