@@ -8,7 +8,7 @@ def b64(p):
     return base64.b64encode(open(p,'rb').read()).decode()
 
 bg=b64('assets/bg_title.webp')
-act=b64('shots/thumb_action.png')
+act=b64('shots/live_final.png')
 font=b64('fonts/Galmuri11-Bold.woff2')
 font2=b64('fonts/Galmuri11.woff2')
 html=f'''<!doctype html><html><head><meta charset="utf-8"><style>

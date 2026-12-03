@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 390, 'height': 844})
     pg.on('pageerror', lambda e: errs.append('PAGE:' + str(e)))
     pg.on('console', lambda m: errs.append('CONS:' + m.text) if m.type == 'error' else None)
-    pg.goto('file:///workspace/downloads/bounce-breaker.html?f=' + str(int(time.time()))); pg.wait_for_timeout(400)
+    pg.goto('file:///workspace/downloads/bb_v5_1796329563.html?f=' + str(int(time.time()))); pg.wait_for_timeout(400)
     pg.click('[data-act="new"]'); pg.wait_for_timeout(250); pg.click('[data-act="go"]'); pg.wait_for_timeout(400)
 
     visited = []
