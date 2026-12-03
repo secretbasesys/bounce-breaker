@@ -1,0 +1,16 @@
+[
+ {
+  "hero": "bram",
+  "asc": 0,
+  "win": true,
+  "lose": false,
+  "zone": 2,
+  "maxHp": 0,
+  "shots": 149,
+  "combo": 98,
+  "secs": 35.7,
+  "errors": 0,
+  "stuck": "",
+  "depth": 0
+ }
+]

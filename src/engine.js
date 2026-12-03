@@ -29,6 +29,7 @@
       maxHp: hero.hp + (ascDef.startHp || 0), hp: hero.hp + (ascDef.startHp || 0),
       shield: 0, gold: 40, balls: [], bag: [], relics: [], slots: 3,
       zone: 0, map: null, row: 0, node: null, floorName: "",
+      endless: !!opts.endless, depth: 0, endlessMul: 1,
       buffs: { nextPower: 0, nextAtkDown: 0, discount: 0 },
       stats: { shots: 0, kills: 0, gold: 0, crits: 0, maxCombo: 0, zones: 0 },
       started: Date.now(), over: false
@@ -46,7 +47,8 @@
     const f = { dmgMul: 0, critAdd: 0, speedMul: 0, slot: 0, bombMul: 1, atkDown: 0, goldMul: 0,
       shotShield: 0, pegBonus: 0, priceMul: 0, eliteMul: 0, firstDelay: 0, predict: 0, allLv: 0,
       bigShot: 0, obstacleDmg: 0, killHeal: 0, shieldKeep: 0, battleHeal: 0, highHp: 0,
-      campMul: 0, bossShield: 0, startGold: 0, maxHp: 0 };
+      campMul: 0, bossShield: 0, startGold: 0, maxHp: 0,
+      critPlus: 0, obstacleBreak: 0, shieldGold: 0, comboBolt: 0, delayChance: 0, specialMul: 0 };
     run.relics.forEach(id => {
       const r = BB.RELIC[id]; if (!r) return;
       Object.keys(r.fx).forEach(k => { if (k in f) f[k] += r.fx[k]; });
@@ -146,7 +148,7 @@
   /* ------------------------------------------------ 보드 생성 */
   function lerp(a, b, t) { return a + (b - a) * t; }
 
-  BB.layoutPegs = function (pattern, zone, w, h, bossGimmick) {
+  BB.layoutPegs = function (pattern, zone, w, h, bossGimmick, extraCrit) {
     const pegs = [];
     const push = (x, y, type) => {
       if (x < 22 || x > w - 22 || y < 26 || y > h - 34) return;
@@ -186,7 +188,8 @@
     }
 
     // 특수 페그 배치
-    const specials = [["crit", 4], ["refresh", 2], ["shield", 3], ["coin", 3], ["bomb", 2]];
+    const specials = [["crit", 4 + (extraCrit || 0)], ["refresh", 2], ["shield", 3], ["coin", 3], ["bomb", 2],
+      ["elem_ice", 3], ["elem_fire", 3], ["elem_thunder", 3]];
     const shuffled = pegs.filter(p => p.type === "normal").sort(() => Math.random() - 0.5);
     let idx = 0;
     specials.forEach(([type, n]) => {
@@ -223,6 +226,19 @@
       bumpers.push({ x: W * 0.22, y: H * 0.58, r: 14, kind: "bumper" });
       bumpers.push({ x: W * 0.78, y: H * 0.58, r: 14, kind: "bumper" });
     }
+    // 움직이는 범퍼: 가로로 오가는 범퍼를 하나 더 놓는다
+    if (pattern !== "spiral" && pattern !== "cross") {
+      bumpers.push({ x: W * 0.5, y: H * 0.40, r: 13, kind: "bumper", mv: { axis: "x", amp: W * 0.17, spd: 0.75, ph: Math.random() * 6.28 } });
+    }
+    bumpers.forEach(bp => { bp.bx = bp.x; bp.by = bp.y; });
+    // 가속 링: 통과하면 구슬이 빨라지고 위력이 붙는다
+    const accels = [];
+    if (pattern !== "twin") {
+      accels.push({ x: W * (pattern === "wave" ? 0.30 : 0.26), y: H * 0.44, r: 17, kind: "accel" });
+    }
+    if (pattern === "diamond" || pattern === "spiral" || pattern === "cross") {
+      accels.push({ x: W * 0.74, y: H * 0.70, r: 15, kind: "accel" });
+    }
     const bars = [];
     if (pattern === "cross" || pattern === "spiral") {
       bars.push({ cx: W * 0.5, cy: H * 0.48, len: W * 0.30, ang: 0, speed: 0.6, n: 5 });
@@ -231,7 +247,7 @@
     if (pattern === "twin") {
       gates.push({ a: { x: W * 0.16, y: H * 0.66 }, b: { x: W * 0.84, y: H * 0.32 } });
     }
-    return { pegs, bumpers, bars, gates, slings };
+    return { pegs, bumpers, bars, gates, slings, accels };
   };
 
   BB.makeBattle = function (opts) {
@@ -248,13 +264,13 @@
 
     const enemies = ids.map((id, i) => {
       const def = BB.ENEMIES[id];
-      let hp = def.hp * plan.hpScale * (1 + (ascDef.hp || 0));
+      let hp = def.hp * plan.hpScale * (1 + (ascDef.hp || 0)) * (run.endlessMul || 1);
       if (def.boss) hp *= (1 + (ascDef.bossHp || 0));
       if (opts.hpMul) hp *= opts.hpMul;
       hp = Math.round(hp);
       return {
         id, name: def.name, sprite: def.sprite, maxHp: hp, hp,
-        atk: Math.max(1, def.atk + (ascDef.atk || 0) - (BB.fx(run).atkDown || 0) - (run.buffs.nextAtkDown || 0)),
+        atk: Math.max(1, def.atk + (ascDef.atk || 0) + (run.endless ? Math.floor((run.depth || 0) / 2) : 0) - (BB.fx(run).atkDown || 0) - (run.buffs.nextAtkDown || 0)),
         every: def.every, timer: def.every + (BB.fx(run).firstDelay || 0),
         size: def.size * (ids.length >= 3 ? 0.84 : 1), boss: !!def.boss, elite: !!def.elite, gimmick: def.gimmick || null,
         poison: 0, frozen: 0, alive: true, hitFlash: 0, lunge: 0, dead: 0
@@ -262,11 +278,23 @@
     });
 
     const pattern = opts.pattern || BB.BOARD_PATTERNS[(Math.random() * BB.BOARD_PATTERNS.length) | 0];
-    const board = BB.layoutPegs(pattern, zone, w, h, opts.boss ? plan.boss && BB.ENEMIES[plan.boss].gimmick : null);
+    const board = BB.layoutPegs(pattern, zone, w, h, opts.boss ? plan.boss && BB.ENEMIES[plan.boss].gimmick : null, (BB.fx(run).critPlus || 0));
+
+    // 보스 변형: 승천 4 이상이나 심연 깊은 층에서 등판
+    if (opts.variant) {
+      enemies.forEach(e => {
+        if (!e.boss && !e.elite) return;
+        e.maxHp = Math.round(e.maxHp * 1.3); e.hp = e.maxHp;
+        e.atk += 1; e.size *= 1.06;
+        e.name = (e.boss ? "광폭한 " : "사나워진 ") + e.name;
+        e.gimmick2 = e.gimmick === "crystal" ? "rotate" : e.gimmick === "rotate" ? "lava" : "crystal";
+      });
+    }
 
     const B = {
       zone, w, h, pattern,
       pegs: board.pegs, bumpers: board.bumpers, bars: board.bars, gates: board.gates, slings: board.slings,
+      accels: board.accels || [], elem: { ice: 0, fire: 0, thunder: 0 }, enemyBolt: 0, elemPulse: null,
       enemies, target: 0, phase: "aim", time: 0, shotTime: 0,
       balls: [], power: 0, shieldGain: 0, gold: 0, combo: 0, lastPower: 0,
       floats: [], particles: [], trail: [], shake: 0, shakeT: 0, flash: 0, hitstop: 0,
@@ -287,8 +315,9 @@
     if (Math.abs(w - B.w) < 2 && Math.abs(h - B.h) < 2) return;
     const sx = w / B.w, sy = h / B.h;
     B.pegs.forEach(p => { p.x *= sx; p.y *= sy; });
-    B.bumpers.forEach(b => { b.x *= sx; b.y *= sy; });
+    B.bumpers.forEach(b => { b.x *= sx; b.y *= sy; b.bx *= sx; b.by *= sy; if (b.mv) b.mv.amp *= sx; });
     if (B.slings) B.slings.forEach(b => { b.x *= sx; b.y *= sy; });
+    if (B.accels) B.accels.forEach(b => { b.x *= sx; b.y *= sy; });
     B.bars.forEach(b => { b.cx *= sx; b.cy *= sy; b.len *= sx; });
     B.gates.forEach(g => { g.a.x *= sx; g.a.y *= sy; g.b.x *= sx; g.b.y *= sy; });
     if (B.balls) B.balls.forEach(b => { b.x *= sx; b.y *= sy; });
@@ -332,12 +361,12 @@
     B.phase = "fly"; B.shotTime = 0; B.power = 0; B.shieldGain = 0; B.gold = 0; B.combo = 0;
     B.maxCombo = 0; B.hitCount = 0; B.critCount = 0; B.poison = 0; B.frost = 0; B.critMul = 1;
     B.floats = []; B.particles = []; B.stuckT = 0; B.lastPower = 0;
-    B.shotPowerBuff = B.nextPowerBuff; B.nextPowerBuff = 0;
+    B.shotPowerBuff = 0; B.shotPowerMul = 1 + (B.nextPowerBuff || 0); B.nextPowerBuff = 0;
     run.stats.shots++;
     B.shotIndex++;
     // 영웅 패시브 / 유물
     if (fx.shotShield) BB.addShield(fx.shotShield);
-    if (run.heroId === "bram") BB.addShield(3);
+    if (run.heroId === "bram") BB.addShield(2);
     if (run.heroId === "lumi" && Math.random() < 0.3) {
       const cand = B.pegs.filter(p => p.alive && p.type === "normal");
       if (cand.length) { const p = pick(cand); p.type = "crit"; BB.burst(p.x, p.y, "#ffcf4d", 14); }
@@ -367,6 +396,9 @@
     if (p.type === "coin") return "#ffd76a";
     if (p.type === "crystal") return "#bff4ff";
     if (p.type === "lava") return "#ff7a3a";
+    if (p.type === "elem_fire") return "#ff7a3a";
+    if (p.type === "elem_ice") return "#8fe8ff";
+    if (p.type === "elem_thunder") return "#ffe066";
     return z.peg[Math.abs((p.x * 7 + p.y * 3) | 0) % z.peg.length];
   }
 
@@ -376,7 +408,7 @@
     const fx = BB.fx(run);
     let mult = ball.main ? 1 : 0.6;
     if (ball.comet) mult *= (1 + ball.comet * 0.12);
-    let base = (ball.dmg + fx.pegBonus + B.shotPowerBuff) * mult;
+    let base = (ball.dmg + fx.pegBonus) * mult * (B.shotPowerMul || 1) + (B.shotPowerBuff || 0);
     let isCrit = false, isSpecial = p.type;
 
     // 거울 구슬: 특수 효과 2배
@@ -410,6 +442,8 @@
     run.stats.maxCombo = Math.max(run.stats.maxCombo, B.maxCombo);
 
     let dmg = base * (B.critMul || 1);
+    // 분광 렌즈: 특수 페그 위력 상승
+    if (p.type !== "normal" && fx.specialMul) dmg *= (1 + fx.specialMul);
     if (p.type === "crit") {
       const critMul = (run.heroId === "kai" ? 2.6 : 2.0) + fx.critAdd;
       B.critMul = Math.min(8, (B.critMul || 1) * critMul);
@@ -510,6 +544,73 @@
     }
     if (ball.special === "mirror" && !ball.mirrorDone && p.type !== "normal") ball.mirrorDone = true;
 
+    // ── 속성 페그 시너지: 같은 속성 3개를 한 샷에 맞히면 발동
+    if (p.type && p.type.indexOf("elem_") === 0) {
+      const k = p.type.slice(5);
+      B.elem[k] = (B.elem[k] || 0) + 1;
+      const kname = k === "fire" ? "불" : k === "ice" ? "얼음" : "번개";
+      BB.floatText(B, p.x, p.y - 20, kname + " " + B.elem[k] + "/3", k === "fire" ? "#ffb08a" : k === "ice" ? "#bff4ff" : "#fff2a8");
+      if (B.elem[k] >= 3) {
+        B.elem[k] = 0;
+        B.elemPulse = { kind: k, t: 1 };
+        B.flash = Math.max(B.flash, 0.18);
+        B.shake = Math.max(B.shake, 3);
+        if (k === "fire") {
+          B.enemyBolt += 8;
+          BB.floatText(B, B.w / 2, B.h * 0.24, "화염 공명! 전체 8 피해", "#ff9a5a", true);
+        } else if (k === "ice") {
+          B.enemies.forEach(e => { if (e.alive) e.timer += 1; });
+          BB.floatText(B, B.w / 2, B.h * 0.24, "서리 공명! 적 행동 1샷 지연", "#9fe8ff", true);
+        } else {
+          const cand = B.pegs.filter(q => q.alive);
+          cand.sort(() => Math.random() - 0.5).slice(0, 3).forEach(q => {
+            q.alive = false; B.power += base * 0.7; B.combo++; B.hitCount++;
+            B.arcs = B.arcs || []; B.arcs.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, life: 0.22 });
+            BB.burst(q.x, q.y, "#ffe066", 9);
+          });
+          BB.floatText(B, B.w / 2, B.h * 0.24, "번개 공명! 페그 3개 파괴", "#ffe066", true);
+        }
+        if (BB.audio) BB.audio.level();
+      }
+    }
+
+    // ── 신규 구슬 특수효과
+    if (ball.special === "quake") {
+      ball.quake = (ball.quake || 0) + 1;
+      if (ball.quake % 4 === 0) {
+        const near = B.pegs.filter(q => q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 90).slice(0, 4);
+        near.forEach(q => {
+          q.alive = false; B.power += base * 0.55; B.combo++; B.hitCount++;
+          BB.burst(q.x, q.y, "#e8b06a", 8);
+        });
+        B.rings.push({ x: p.x, y: p.y, r: 6, life: 1, col: "#e8b06a", w: 4 });
+        BB.floatText(B, p.x, p.y - 26, "균열! 페그 " + near.length + "개", "#ffd76a", true);
+        B.shake = Math.max(B.shake, 4);
+      }
+    }
+    if (ball.special === "prism" && p.type !== "normal") {
+      B.gold += 2;
+      B.power += base * 0.4;
+      BB.floatText(B, p.x, p.y - 30, "프리즘 +" + Math.round(base * 0.4), "#bff4ff");
+    }
+    if (ball.special === "storm") {
+      ball.storm = (ball.storm || 0) + 1;
+      if (ball.storm % 3 === 0) {
+        const cand = B.pegs.filter(q => q.alive);
+        cand.sort(() => Math.random() - 0.5).slice(0, 3).forEach(q => {
+          q.alive = false; B.power += base * 0.6; B.combo++; B.hitCount++;
+          B.arcs = B.arcs || []; B.arcs.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, life: 0.22 });
+          BB.burst(q.x, q.y, "#ffe066", 9);
+        });
+        BB.floatText(B, p.x, p.y - 26, "번개! 페그 3개", "#ffe066", true);
+      }
+    }
+    // 폭풍의 눈 유물: 10콤보마다 전체 피해
+    if (fx.comboBolt && B.combo % 10 === 0) {
+      B.enemyBolt += fx.comboBolt;
+      BB.floatText(B, B.w / 2, B.h * 0.18, "폭풍의 눈! 전체 " + fx.comboBolt + " 피해", "#9fe8ff", true);
+    }
+
     ball.lastHit = dmg;
     B.power += dmg;
     B.lastPower = dmg;
@@ -534,12 +635,33 @@
     if (BB.audio) BB.audio.note(G.combo);
   }
 
+  function obstacleBreakAt(B, x, y, fx) {
+    if (!fx || !fx.obstacleBreak) return;
+    const cand = B.pegs.filter(q => q.alive).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (cand && Math.hypot(cand.x - x, cand.y - y) < 72) {
+      cand.alive = false; B.power += 5 + (fx.pegBonus || 0); B.combo++; B.hitCount++;
+      BB.burst(cand.x, cand.y, "#ffd76a", 8);
+      BB.floatText(B, cand.x, cand.y - 12, "모루!", "#ffd76a");
+    }
+  }
+
   function stepPhysics(B, dt) {
     const fx = BB.fx(BB.run);
     const balls = B.balls;
     for (const b of balls) {
       if (!b.alive) continue;
       b.vy += (640 + (B.shotTime > 2.5 ? (B.shotTime - 2.5) * 380 : 0)) * b.gmul * dt;
+      // 인력 구슬: 가까운 페그 쪽으로 살짝 휘어진다
+      if (b.special === "magnet") {
+        let best = null, bd = 150;
+        for (const p of B.pegs) { if (!p.alive) continue; const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; best = p; } }
+        if (best) {
+          const sp0 = Math.hypot(b.vx, b.vy) || 1;
+          const tx = best.x - b.x, ty = best.y - b.y, tl = Math.hypot(tx, ty) || 1;
+          b.vx += (tx / tl) * sp0 * 1.1 * dt; b.vy += (ty / tl) * sp0 * 1.1 * dt;
+        }
+      }
+      if (b.accelCool > 0) b.accelCool -= dt;
       if (B.shotTime > 3.2) { b.vx *= (1 - 0.18 * dt); }
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > 2100) { b.vx *= 2100 / sp; b.vy *= 2100 / sp; }
@@ -549,6 +671,19 @@
       if (b.x < pad + b.r) { b.x = pad + b.r; b.vx = Math.abs(b.vx) * 0.94 * b.bounce; BB.burst(b.x, b.y, "#9fb8d8", 4); }
       if (b.x > B.w - pad - b.r) { b.x = B.w - pad - b.r; b.vx = -Math.abs(b.vx) * 0.94 * b.bounce; BB.burst(b.x, b.y, "#9fb8d8", 4); }
       if (b.y < 12 + b.r) { b.y = 12 + b.r; b.vy = Math.abs(b.vy) * 0.9 * b.bounce; }
+      // 가속 링
+      if (B.accels) for (const ar of B.accels) {
+        const d = Math.hypot(b.x - ar.x, b.y - ar.y);
+        if (d < ar.r + b.r && !(b.accelCool > 0)) {
+          b.vx *= 1.32; b.vy *= 1.32;
+          const sp2 = Math.hypot(b.vx, b.vy);
+          if (sp2 > 2300) { b.vx *= 2300 / sp2; b.vy *= 2300 / sp2; }
+          b.accelCool = 0.3;
+          bump(B, ar.x, ar.y, 4 + (fx.obstacleDmg || 0));
+          B.rings.push({ x: ar.x, y: ar.y, r: 6, life: 0.7, col: "#7ff0ff", w: 4 });
+          if (BB.audio) BB.audio.warp();
+        }
+      }
       // 회전 막대
       for (const bar of B.bars) {
         for (let k = 0; k < bar.n; k++) {
@@ -563,6 +698,7 @@
             b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
             b.vx *= 0.98; b.vy *= 0.98;
             bump(B, x, y, 3 + (fx.obstacleDmg || 0));
+            obstacleBreakAt(B, x, y, fx);
             break;
           }
         }
@@ -578,6 +714,7 @@
           b.vy = Math.min(b.vy, -430);
           b.vx += sl.side * 150;
           bump(B, sl.x, sl.y, 2 + (fx.obstacleDmg || 0));
+          obstacleBreakAt(B, sl.x, sl.y, fx);
         }
       }
       // 범퍼
@@ -590,6 +727,7 @@
           b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
           b.vx *= 1.06; b.vy *= 1.06;
           bump(B, bp.x, bp.y, 3 + (fx.obstacleDmg || 0));
+          obstacleBreakAt(B, bp.x, bp.y, fx);
         }
       }
       // 텔레포트
@@ -663,6 +801,12 @@
   BB.step = function (dt) {
     const B = BB.battle; if (!B) return;
     if (B.hitstop > 0) { B.hitstop -= dt; dt *= 0.15; }
+    // 움직이는 범퍼
+    if (B.bumpers) B.bumpers.forEach(bp => {
+      if (!bp.mv) return;
+      const s = Math.sin((B.time || 0) * bp.mv.spd * 2 + bp.mv.ph);
+      if (bp.mv.axis === "x") bp.x = bp.bx + s * bp.mv.amp; else bp.y = bp.by + s * bp.mv.amp;
+    });
     if (B.phase === "aim") {
       B.time += dt;
       B.pegs.forEach(p => { if (p.born > 0) p.born = Math.max(0, p.born - dt); });
@@ -774,7 +918,8 @@
     }
     ctx.restore();
     if (p.type !== "normal") {
-      const ic = { crit: "ball_light", refresh: "r_leaf", bomb: "r_bomb", shield: "ball_shield", coin: "ball_coin", crystal: "r_crystal", lava: "ball_flame" }[p.type];
+      const ic = { crit: "ball_light", refresh: "r_leaf", bomb: "r_bomb", shield: "ball_shield", coin: "ball_coin", crystal: "r_crystal", lava: "ball_flame",
+        elem_fire: "ball_flame", elem_ice: "ball_frost", elem_thunder: "ball_chain" }[p.type];
       const im = BB.img(ic);
       if (im && im.complete && im.naturalWidth) {
         const s = 15;
@@ -881,6 +1026,30 @@
       ctx.restore();
     });
 
+
+    // 가속 링: 통과하면 빨라지는 청록 고리
+    if (B.accels) B.accels.forEach(ar => {
+      ctx.save();
+      ctx.translate(ar.x, ar.y);
+      const t = S0time();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#7ff0ff";
+      ctx.beginPath(); ctx.arc(0, 0, ar.r + 5, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(20,14,34,.9)"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, ar.r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = "#6fe3ff"; ctx.lineWidth = 3;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -t * 40;
+      ctx.beginPath(); ctx.arc(0, 0, ar.r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(200,250,255,.9)"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, ar.r - 4, 0, TAU); ctx.stroke();
+      // 안쪽 화살표
+      ctx.fillStyle = "rgba(190,245,255,.9)";
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 1); ctx.lineTo(-4.5, 1); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
 
     // 파티클
     B.particles.forEach(p => {
@@ -1074,6 +1243,40 @@
       ctx.restore();
     }
 
+    // 속성 시너지 게이지 (보드 좌상단)
+    if (B.elem) {
+      const keys = [["fire", "#ff7a3a", "ball_flame"], ["ice", "#8fe8ff", "ball_frost"], ["thunder", "#ffe066", "ball_chain"]];
+      keys.forEach(([k, c, ic], i) => {
+        const n = Math.min(2, B.elem[k] || 0);
+        const x = 7 + i * 33, y = 7;
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = "rgba(12,8,24,.72)";
+        ctx.fillRect(x, y, 30, 18);
+        ctx.strokeStyle = n >= 2 ? c : "rgba(110,90,160,.8)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, 29, 17);
+        const im = BB.img(ic);
+        if (im && im.complete && im.naturalWidth) ctx.drawImage(im, x + 2, y + 3, 12, 12);
+        ctx.fillStyle = n >= 2 ? c : "#cbb8ff";
+        ctx.font = "bold 9px Galmuri11, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(n + "/3", x + 15, y + 13);
+        ctx.restore();
+      });
+      if (B.elemPulse) {
+        const p = B.elemPulse;
+        const c = p.kind === "fire" ? "#ff7a3a" : p.kind === "ice" ? "#8fe8ff" : "#ffe066";
+        ctx.save();
+        ctx.globalAlpha = clamp(p.t, 0, 1) * 0.8;
+        ctx.strokeStyle = c; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(w / 2, h * 0.45, (1 - p.t) * w * 0.5 + 20, 0, TAU); ctx.stroke();
+        ctx.restore();
+        p.t -= 0.018 * dt * 60;
+        if (p.t <= 0) B.elemPulse = null;
+      }
+    }
+
     // 보스 기믹 표시
     if (B.gimmickBurst > 0) {
       ctx.globalAlpha = B.gimmickBurst;
@@ -1100,6 +1303,7 @@
     B.phase = "aim"; B.ended = false; B.balls = []; B.aim = null;
     B.shotTime = 0; B.power = 0; B.shieldGain = 0; B.gold = 0; B.combo = 0;
     B.stuckT = 0; B.trail = [];
+    B.elem = { ice: 0, fire: 0, thunder: 0 }; B.elemPulse = null; B.enemyBolt = 0;
     B.pegs.forEach(p => { if (p.born > 0) p.born = Math.max(0, p.born - 0.1); });
     // 페그는 샷마다 다시 자란다 (보드가 비어 보이지 않게)
     B.pegs.forEach(p => {

@@ -1,6 +1,6 @@
 /* 바운스 브레이커 — 데이터 */
 window.BB = window.BB || {};
-BB.VERSION = "v1.1.0";
+BB.VERSION = "v1.2.0";
 
 /* ------------------------------------------------------------ 팔레트/구역 */
 BB.ZONES = [
@@ -38,16 +38,16 @@ BB.HEROES = [
     shot: "fire"
   },
   {
-    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 64, color: "#ffcf4d",
+    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 70, color: "#ffcf4d",
     balls: ["chain", "pierce"],
-    passive: "전격 추적", passiveDesc: "한 샷에서 6콤보를 달성하면 번개가 적 1명을 추가로 때린다(피해 5).",
+    passive: "전격 추적", passiveDesc: "한 샷에서 5콤보를 달성하면 번개가 다른 적 1명을 추가로 때린다(피해 9).",
     desc: "바람보다 빠른 화살을 쏘는 궁수. 번개줄을 타고 숨는다.",
     shot: "bolt"
   },
   {
-    id: "bram", name: "브람", title: "철벽수도사", sprite: "h_bram", hp: 86, color: "#8ba4c0",
+    id: "bram", name: "브람", title: "철벽수도사", sprite: "h_bram", hp: 82, color: "#8ba4c0",
     balls: ["shield", "rubber"],
-    passive: "철벽", passiveDesc: "매 샷 시작 시 방어막을 3 얻는다.",
+    passive: "철벽", passiveDesc: "매 샷 시작 시 방어막을 2 얻는다.",
     desc: "달걀도 깨지 않는 주먹을 단련한 수도사. 지키는 것이 곧 공격이다.",
     shot: "wave"
   }
@@ -89,7 +89,15 @@ BB.BALLS = [
   { id: "coin", name: "황금 구슬", icon: "ball_coin", color: "#ffcf4d", dmg: 1.2, price: 50,
     desc: "페그를 맞힐 때마다 골드 +1. 부자 되는 길.", special: "coin" },
   { id: "light", name: "빛의 구슬", icon: "ball_light", color: "#fff2a8", dmg: 2.0, price: 70,
-    desc: "모든 페그를 밝게 비춘다. 이번 샷 동안 황금 별이 2배로 더 잘 나타난다.", special: "light" }
+    desc: "모든 페그를 밝게 비춘다. 이번 샷 동안 황금 별이 2배로 더 잘 나타난다.", special: "light" },
+  { id: "quake", name: "균열 망치탄", icon: "ball_quake", color: "#e8b06a", dmg: 2.6, price: 70,
+    desc: "4번째 충돌마다 균열이 퍼져 주변 페그 4개를 부순다.", special: "quake" },
+  { id: "prism", name: "프리즘 구슬", icon: "ball_prism", color: "#bff4ff", dmg: 2.0, price: 65,
+    desc: "특수 페그(별·폭탄·보석)를 맞히면 골드 +2와 추가 위력이 붙는다.", special: "prism" },
+  { id: "storm", name: "폭풍 구슬", icon: "ball_storm", color: "#9aa6d8", dmg: 1.9, price: 70,
+    desc: "3번째 충돌마다 번개가 무작위 페그 3개를 때린다.", special: "storm" },
+  { id: "magnet", name: "인력 구슬", icon: "ball_magnet", color: "#ff8a7a", dmg: 1.7, price: 60,
+    desc: "가까운 페그 쪽으로 구슬이 휘어진다. 빗나가는 샷을 잡아준다.", special: "magnet" }
 ];
 BB.BALL = {};
 BB.BALLS.forEach(b => BB.BALL[b.id] = b);
@@ -119,7 +127,13 @@ BB.RELICS = [
   { id: "r_scale", name: "정의의 저울", icon: "r_scale", desc: "적 체력이 50% 이상이면 피해 +15%.", fx: { highHp: 0.15 }, price: 80 },
   { id: "r_leaf", name: "새잎", icon: "r_leaf", desc: "모닥불 회복량 +50%.", fx: { campMul: 0.5 }, price: 55 },
   { id: "r_anchor", name: "심연의 닻", icon: "r_anchor", desc: "보스전 시작 시 방어막 +6.", fx: { bossShield: 6 }, price: 75 },
-  { id: "r_coin", name: "금화 주머니", icon: "r_coin", desc: "시작 골드 +60.", fx: { startGold: 60 }, price: 70 }
+  { id: "r_coin", name: "금화 주머니", icon: "r_coin", desc: "시작 골드 +60.", fx: { startGold: 60 }, price: 70 },
+  { id: "r_seal", name: "황금 별 인장", icon: "r_seal", desc: "보드마다 황금 별이 2개 더 나타난다.", fx: { critPlus: 2 }, price: 85 },
+  { id: "r_anvil", name: "모루 조각", icon: "r_anvil", desc: "범퍼·막대·슬링샷에 부딪힐 때마다 주변 페그 1개가 부서진다.", fx: { obstacleBreak: 1 }, price: 80 },
+  { id: "r_grail", name: "수호의 성배", icon: "r_grail", desc: "방어막이 피해를 막을 때마다 골드 +3.", fx: { shieldGold: 3 }, price: 80 },
+  { id: "r_tempest", name: "폭풍의 눈", icon: "r_tempest", desc: "10콤보마다 모든 적에게 3 피해.", fx: { comboBolt: 3 }, price: 85 },
+  { id: "r_sand", name: "시간의 모래", icon: "r_sand", desc: "샷이 끝날 때 25% 확률로 모든 적의 행동이 1샷 늦춰진다.", fx: { delayChance: 0.25 }, price: 75 },
+  { id: "r_spectrum", name: "분광 렌즈", icon: "r_spectrum", desc: "특수 페그(별·폭탄·보석) 위력 +40%.", fx: { specialMul: 0.4 }, price: 90 }
 ];
 BB.RELIC = {};
 BB.RELICS.forEach(r => BB.RELIC[r.id] = r);
@@ -273,6 +287,38 @@ BB.EVENTS = [
       { label: "태엽을 감는다", hint: "다음 전투 적 공격 -2", run: g => { g.buffs.nextAtkDown = 2; return "시간이 느려졌다. 다음 전투 적 공격 -2"; } },
       { label: "톱니를 챙긴다", hint: "골드 +22", run: g => { BB.gainGold(g, 22); return "톱니가 금화로 변했다. 골드 +22"; } }
     ]
+  },
+  {
+    id: "library2", title: "무너진 도서관", art: "bg_library",
+    text: "책장이 무너져 길을 막았다. 젖은 책장 사이에서 별자리 지도 한 장이 빛난다.",
+    choices: [
+      { label: "지도를 읽는다", hint: "무작위 구슬 1개 강화", run: g => { const r = BB.upgradeRandomBall(g); return r ? r + " 강화!" : "읽을 것이 없었다."; } },
+      { label: "책을 태워 길을 연다", hint: "체력 -5, 골드 +36", run: g => { BB.damage(g, 5); BB.gainGold(g, 36); return "연기에 기침하며 지나갔다. 체력 -5, 골드 +36"; } }
+    ]
+  },
+  {
+    id: "lake", title: "별빛 호수", art: "bg_lake",
+    text: "잔잔한 호수 위로 별이 떠 있다. 물속에서 무언가가 반짝이며 손짓한다.",
+    choices: [
+      { label: "물을 마신다", hint: "최대 체력 40% 회복", run: g => { const n = Math.round(g.maxHp * 0.4); BB.heal(g, n); return "별빛이 몸을 채웠다. 체력 +" + n; } },
+      { label: "물속으로 들어간다", hint: "체력 -6, 최대 체력 +8", run: g => { BB.damage(g, 6); g.maxHp += 8; g.hp += 8; return "차가운 빛이 심장을 감쌌다. 체력 -6, 최대 체력 +8"; } }
+    ]
+  },
+  {
+    id: "arena", title: "심연의 투기장", art: "bg_arena",
+    text: "둥근 투기장에 관중의 환호가 메아리친다. 주최자가 다음 상대를 기다린다.",
+    choices: [
+      { label: "싸운다", hint: "다음 전투 위력 +25%", run: g => { g.buffs.nextPower = 0.25; return "몸이 달아올랐다. 다음 전투 위력 +25%"; } },
+      { label: "판돈을 건다 (25골드)", hint: "50% 확률로 50골드", run: g => { if (g.gold < 25) return "골드가 부족했다."; g.gold -= 25; if (Math.random() < 0.5) { BB.gainGold(g, 50); return "관중이 열광했다. 골드 +50"; } return "상대가 더 강했다. 25골드를 잃었다."; } }
+    ]
+  },
+  {
+    id: "vending", title: "수상한 자판기", art: "bg_shop",
+    text: "먼지 쌓인 자판기가 덜컹거린다. 동전을 넣으라는 낡은 손글씨가 붙어 있다.",
+    choices: [
+      { label: "20골드를 넣는다", hint: "유물 1개", run: g => { if (g.gold < 20) return "골드가 부족했다."; g.gold -= 20; const r = BB.grantRandomRelic(g); return r ? "자판기가 유물을 토해냈다: " + r.name : "아무것도 나오지 않았다."; } },
+      { label: "발로 찬다", hint: "골드 +14", run: g => { BB.gainGold(g, 14); return "동전이 쏟아졌다. 골드 +14"; } }
+    ]
   }
 ];
 
@@ -281,9 +327,9 @@ BB.ASC = [
   { lv: 0, name: "첫 걸음", desc: "평범한 던전." },
   { lv: 1, name: "옅은 어둠", desc: "적 체력 +12%." , hp: 0.12 },
   { lv: 2, name: "깊어지는 어둠", desc: "적 체력 +12%, 시작 체력 -8.", hp: 0.12, startHp: -8 },
-  { lv: 3, name: "탐욕의 길", desc: "적 체력 +18%, 상점 가격 +20%.", hp: 0.18, price: 0.2 },
-  { lv: 4, name: "정예의 시대", desc: "적 체력 +18%, 적 공격 +1, 정예 등장.", hp: 0.18, atk: 1, elite: true },
-  { lv: 5, name: "심연의 끝", desc: "적 체력 +28%, 적 공격 +1, 보스 체력 +25%.", hp: 0.28, atk: 1, bossHp: 0.25 }
+  { lv: 3, name: "탐욕의 길", desc: "적 체력 +16%, 상점 가격 +20%.", hp: 0.16, price: 0.2 },
+  { lv: 4, name: "정예의 시대", desc: "적 체력 +16%, 적 공격 +1, 정예 등장.", hp: 0.16, atk: 1, elite: true },
+  { lv: 5, name: "심연의 끝", desc: "적 체력 +24%, 적 공격 +1, 보스 체력 +20%.", hp: 0.24, atk: 1, bossHp: 0.2 }
 ];
 
 /* ------------------------------------------------------------ 코덱스용 설명 */
@@ -293,5 +339,8 @@ BB.TIPS = [
   "적 머리 위 숫자는 '몇 샷 뒤에 공격하는지'예요. 그 전에 쓰러뜨리세요.",
   "황금 별을 맞히면 이번 샷 위력이 2배!",
   "에메랄드 페그는 부서진 페그를 전부 되살려요.",
-  "폭탄 통은 두 번 맞히면 터져서 주변 페그와 적을 함께 때려요."
+  "폭탄 통은 두 번 맞히면 터져서 주변 페그와 적을 함께 때려요.",
+  "불·얼음·번개 속성 페그를 한 샷에 3개 맞히면 속성 시너지가 터져요.",
+  "가속 링을 통과하면 구슬이 빨라지고 위력이 붙어요.",
+  "3구역 보스를 넘으면 끝없는 심연이 이어져요. 층마다 적이 강해져요."
 ];

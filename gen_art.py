@@ -1614,6 +1614,122 @@ def bg_shop(s):
         s.rect(cx - 1, 0, cx + 1, 20, (60, 40, 24, 255))
 
 
+def bg_library(s):
+    """무너진 도서관 — 책장과 촛불"""
+    vgrad(s, [(22, 16, 32, 255), (38, 26, 44, 255)], 0, 0, s.w, s.h)
+    rnd = random.Random(41)
+    # 책장 세 개
+    for bx in (4, 126, 248):
+        s.rect(bx, 6, bx + 108, s.h - 12, (42, 28, 24, 255))
+        s.rect(bx + 4, 10, bx + 104, s.h - 16, (24, 15, 16, 255))
+        for row in range(4):
+            y = 16 + row * 30
+            s.rect(bx + 4, y, bx + 104, y + 3, (92, 62, 38, 255))
+            x = bx + 7
+            while x < bx + 100:
+                w = rnd.randrange(4, 8)
+                h = rnd.randrange(14, 23)
+                c = rnd.choice([(140, 62, 62), (62, 96, 140), (120, 108, 62), (86, 62, 130), (62, 120, 96)])
+                s.rect(x, y + 3 + (24 - h), x + w, y + 25, (c[0], c[1], c[2], 255))
+                s.rect(x, y + 3 + (24 - h), x + w, y + 5 + (24 - h), (min(255, c[0] + 50), min(255, c[1] + 50), min(255, c[2] + 50), 255))
+                x += w + 1
+    # 쓰러진 책장과 책더미
+    s.poly([(150, 60), (250, 96), (236, 118), (128, 88)], (36, 24, 20, 255))
+    s.poly([(150, 62), (250, 98), (238, 114), (132, 84)], (58, 38, 28, 255))
+    for i in range(16):
+        x = rnd.randrange(120, 280); y = rnd.randrange(100, s.h - 6)
+        s.rect(x, y, x + rnd.randrange(8, 16), y + 4, rnd.choice([(150, 70, 70), (80, 120, 160), (160, 140, 80)]))
+    # 촛불
+    for x in (60, 200, 330):
+        s.rect(x - 2, 70, x + 2, 92, (200, 190, 160, 255))
+        s.ellipse(x, 64, 5, 8, (255, 200, 90, 255))
+        s.ellipse(x, 63, 3, 5, (255, 240, 170, 255))
+    for x in range(s.w):
+        edge = min(x, s.w - 1 - x)
+        if edge < 34:
+            a = int(110 * (1 - edge / 34))
+            for y in range(s.h):
+                s.img.putpixel((x, y), blend(s.img.getpixel((x, y)), (10, 6, 12, 255), a / 150))
+
+
+def bg_lake(s):
+    """별빛 호수 — 밤하늘과 반짝이는 물"""
+    w, h = s.w, s.h
+    horizon = int(h * 0.46)
+    vgrad(s, [(8, 10, 30, 255), (18, 22, 52, 255), (32, 36, 76, 255)], 0, 0, w, horizon)
+    rnd = random.Random(77)
+    for i in range(90):
+        x = rnd.randrange(w); y = rnd.randrange(0, horizon - 6)
+        b = rnd.randrange(150, 255)
+        s.px(x, y, (b, b, min(255, b + 30), 255))
+    # 달
+    s.ellipse(int(w * 0.72), int(h * 0.18), 22, 22, (255, 246, 200, 80))
+    s.ellipse(int(w * 0.72), int(h * 0.18), 16, 16, (255, 250, 220, 255))
+    s.ellipse(int(w * 0.72) - 5, int(h * 0.18) - 4, 4, 4, (235, 228, 190, 255))
+    # 먼 산 실루엣
+    for i in range(5):
+        x = i * 80 - 20
+        s.poly([(x, horizon), (x + 50, horizon - rnd.randrange(18, 42)), (x + 100, horizon)], (16, 22, 40, 255))
+    # 물
+    for y in range(horizon, h):
+        t = (y - horizon) / max(1, h - horizon)
+        c = (int(14 + 22 * t), int(28 + 34 * t), int(64 + 40 * t), 255)
+        s.rect(0, y, w, y, c)
+    # 별 반사
+    for i in range(70):
+        x = rnd.randrange(w); y = rnd.randrange(horizon + 4, h)
+        c = rnd.choice([(180, 230, 255), (255, 246, 190), (150, 200, 255)])
+        ln = rnd.randrange(2, 6)
+        s.rect(x, y, x + ln, y, (c[0], c[1], c[2], 210))
+    # 달 반사
+    mx = int(w * 0.72)
+    for i in range(10):
+        y = horizon + 4 + i * 4
+        ww = 12 - i
+        if ww > 0:
+            s.rect(mx - ww, y, mx + ww, y, (255, 246, 200, 120))
+    # 갈대
+    for x in (10, 24, 38, w - 16, w - 30, w - 44):
+        for i in range(22):
+            s.px(x + int(math.sin(i * 0.4) * 2), h - 26 + i // 3, (26, 54, 40, 255))
+        s.ellipse(x, h - 28, 3, 6, (44, 80, 56, 255))
+
+
+def bg_arena(s):
+    """심연의 투기장 — 관중석과 모래 원형장"""
+    w, h = s.w, s.h
+    vgrad(s, [(28, 10, 18, 255), (52, 20, 26, 255)], 0, 0, w, h)
+    # 관중석 계단
+    for i in range(4):
+        y = 6 + i * 14
+        s.rect(0, y, w, y + 9, (30 + i * 4, 12 + i * 2, 20 + i * 2, 255))
+        rnd = random.Random(100 + i)
+        for x in range(4, w - 4, 9):
+            if rnd.random() < 0.7:
+                s.ellipse(x, y + 5, 3, 3, (16, 8, 14, 255))
+                s.ellipse(x, y + 4, 2, 2, rnd.choice([(120, 90, 90), (90, 70, 110), (140, 100, 70)]))
+    # 기둥
+    for x in (26, w - 26):
+        s.rect(x - 7, 0, x + 7, h, (52, 34, 34, 255))
+        s.rect(x - 7, 0, x + 2, h, (74, 48, 44, 255))
+    # 모래바닥
+    s.ellipse(w // 2, int(h * 0.86), int(w * 0.46), int(h * 0.26), (110, 78, 48, 255))
+    s.ellipse(w // 2, int(h * 0.88), int(w * 0.40), int(h * 0.20), (134, 96, 58, 255))
+    rnd = random.Random(55)
+    for i in range(60):
+        x = rnd.randrange(int(w * 0.14), int(w * 0.86)); y = rnd.randrange(int(h * 0.76), h - 2)
+        s.px(x, y, rnd.choice([(96, 66, 40, 255), (150, 112, 70, 255)]))
+    # 횃불
+    for x in (70, w - 70):
+        s.rect(x - 2, 34, x + 2, 56, (90, 60, 40, 255))
+        s.ellipse(x, 28, 6, 9, (255, 140, 50, 255))
+        s.ellipse(x, 27, 3, 6, (255, 220, 120, 255))
+    # 깃발
+    for x in (110, w - 110):
+        s.line(x, 8, x, 48, (70, 50, 36, 255), 1)
+        s.poly([(x, 10), (x + 18, 16), (x, 24)], (120, 40, 60, 255))
+
+
 def bg_camp(s):
     """모닥불 — 밤 숲"""
     vgrad(s, [(10, 14, 32, 255), (18, 24, 46, 255)], 0, 0, s.w, s.h)
@@ -1786,7 +1902,7 @@ def render(name):
         s = Spr(480, 270); bg_map(s); s.save(name, 2, q=88)
     elif name == "bg_ending":
         s = Spr(480, 270); bg_ending(s); s.save(name, 2, q=88)
-    elif name in ("bg_cave", "bg_clock", "bg_forge", "bg_shop", "bg_camp"):
+    elif name in ("bg_cave", "bg_clock", "bg_forge", "bg_shop", "bg_camp", "bg_library", "bg_lake", "bg_arena"):
         s = Spr(360, 150); globals()[name](s); s.save(name, 2, q=88)
     elif name.startswith("tex_"):
         s = Spr(340, 420); board_tex(s, {"tex_cave": (34, 34, 74), "tex_clock": (50, 38, 30), "tex_forge": (48, 24, 26)}[name], name[4:]); s.save(name, 2, q=88)
@@ -1796,6 +1912,7 @@ def render(name):
 
 ALL = list(HEROES) + list(MONSTERS) + list(BOSSES) + list(BALL_ICONS) + list(RELICS) + list(NODES) + \
       ["bg_title", "bg_map", "bg_cave", "bg_clock", "bg_forge", "bg_shop", "bg_camp", "bg_ending",
+       "bg_library", "bg_lake", "bg_arena",
        "tex_cave", "tex_clock", "tex_forge", "shop_merchant"]
 
 if __name__ == "__main__":

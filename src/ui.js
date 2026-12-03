@@ -105,6 +105,7 @@
             <button class="btn gold" data-act="new">모험 시작</button>
             ${save ? `<button class="btn purple" data-act="continue">이어하기 <span style="font-size:10px;opacity:.8">${save.hero.name} · ${BB.ZONES[save.zone].name}</span></button>` : ""}
             <button class="btn teal" data-act="daily">오늘의 시련<span class="sub2">${dailyHero.name} · 적 체력 +25% · 시작 유물 1개</span></button>
+            ${S.meta.clears > 0 ? `<button class="btn purple" data-act="endless" style="flex-direction:column;align-items:center;line-height:1.1">끝없는 심연<span class="sub2">3구역 이후 계속 · 최고 ${(S.meta.endlessBest || 0)}층</span></button>` : ""}
             <div class="daily-note">${dailyDone ? `오늘 기록: ${dailyDone.zone + 1}구역 · ${dailyDone.score}점` : "매일 다른 영웅과 유물로 도전해요"}</div>
             <div style="display:flex;gap:7px">
               <button class="btn ghost small" style="flex:1" data-act="codex">도감</button>
@@ -122,6 +123,7 @@
       if (a === "new") heroSelect();
       else if (a === "continue") { const run = loadSave(); if (run) { BB.run = run; BB.run.hero = BB.HEROES.find(h => h.id === run.heroId) || BB.HEROES[0]; showMap(); } }
       else if (a === "daily") startDaily(dailyHero);
+      else if (a === "endless") startEndless(dailyHero);
       else if (a === "codex") codexModal();
       else if (a === "help") helpModal();
       else if (a === "mute") { BB.audio.setMute(!BB.audio.isMuted()); titleScreen(); }
@@ -178,6 +180,11 @@
     if (!S.meta.help) { S.meta.help = true; saveMeta(); }
   }
 
+  function startEndless(hero) {
+    startRun(hero.id, { asc: S.meta.asc || 0, endless: true });
+    toast("끝없는 심연 — 층마다 적이 강해집니다", 2200);
+  }
+
   function startDaily(hero) {
     const key = localDay();
     const seed = key.split("-").join("") | 0;
@@ -216,19 +223,21 @@
       return `<div class="map-row ${ri === 5 ? "last" : ""}" style="--i:${ri}"><div class="link"></div>${nodes}</div>`;
     }).join("");
     const dots = BB.ZONES.map((zz, i) => `<span class="zone-dot ${i === run.zone ? "on" : (i < run.zone ? "done" : "")}"></span>`).join("");
+    const depthChip = run.endless ? `<span class="chip" style="border-color:#c58bff;color:#e4d1ff">심연 ${run.depth + 1}층</span>` : "";
     setScreen(`
       <section class="screen map-scr">
         <div class="map-bg" style="background-image:url('${url("bg_map")}')"></div>
         <div class="map-veil"></div>
         <div class="map-body">
           <div class="map-head">
-            <div class="zrow"><h2 style="--z:${z.accent}">${run.zone + 1}구역 · ${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span></div>
+            <div class="zrow"><h2 style="--z:${z.accent}">${run.endless ? "심연 " + (run.depth + 1) + "층 · " : ""}${!run.endless ? run.zone + 1 + "구역 · " : ""}${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span></div>
             <div class="zsub">${z.desc}</div>
             <div class="stats">
               <span class="chip">${ico("r_heart")} ${run.hp}/${run.maxHp}</span>
               <span class="chip">${ico("ball_shield")} ${run.shield}</span>
               <span class="chip gold">${ico("r_coin")} ${run.gold}</span>
               <span class="chip">구슬 ${run.balls.length}</span>
+              ${depthChip}
               <span style="flex:1"></span>
               ${dots}
             </div>
@@ -273,6 +282,7 @@
     run.pending = null;
     saveRun();
     if (p.type === "boss") {
+      if (run.endless) return endlessNext();
       if (run.zone >= 2) return victoryScreen();
       run.zone++;
       run.map.r = -1;
@@ -294,6 +304,30 @@
     showMap();
   }
 
+  function endlessNext() {
+    const run = BB.run;
+    run.depth = (run.depth || 0) + 1;
+    run.endlessMul = 1 + 0.22 * run.depth;
+    run.zone = 0;
+    BB.makeMap(run);
+    run.map.r = -1;
+    const heal = Math.round(run.maxHp * 0.25);
+    run.hp = Math.min(run.maxHp, run.hp + heal);
+    BB.gainGold(run, 40);
+    if ((S.meta.endlessBest || 0) < run.depth) { S.meta.endlessBest = run.depth; }
+    saveMeta(); saveRun();
+    openModal(`
+      <div class="mhead"><h3>심연 ${run.depth}층 돌파</h3></div>
+      <div class="mbody">
+        <div class="mart" style="background-image:url('${url("bg_ending")}')"></div>
+        <p>더 깊은 어둠이 열렸다. 체력 <b>+${heal}</b>, 골드 <b>+40</b>을 얻었다.</p>
+        <p style="color:#cbb8ff">심연 ${run.depth + 1}층 — 적 체력 +${Math.round((run.endlessMul - 1) * 100)}%, 보스가 광폭해진다.</p>
+        <div class="result"><div class="stats"><span class="chip">최고 ${S.meta.endlessBest}층</span><span class="chip">샷 ${run.stats.shots}</span><span class="chip">처치 ${run.stats.kills}</span></div></div>
+      </div>
+      <div class="mfoot"><button class="btn gold wide" data-close>${run.depth + 1}층으로</button></div>`, { onClose: showMap });
+    BB.audio.win();
+  }
+
   /* ---------------------------------------------------------- 전투 준비 */
   function startBattle(type) {
     const run = BB.run;
@@ -302,7 +336,8 @@
     const B = BB.makeBattle({
       zone: run.zone, boss: type === "boss", elite: type === "elite",
       w: rect.w, h: rect.h,
-      hpMul: run.dailyMul || (run.daily ? 1.25 : 1)
+      hpMul: run.dailyMul || (run.daily ? 1.25 : 1),
+      variant: (run.asc >= 4) || (run.endless && (type === "boss" || (run.depth || 0) >= 1))
     });
     B.kind = type;
     S.dailyMode = !!run.dailyMul;
@@ -321,7 +356,7 @@
     setScreen(`
       <section class="screen battle">
         <div class="hud">
-          <div class="zone"><b>${run.zone + 1}구역</b> · ${B.kind === "boss" ? "보스" : B.kind === "elite" ? "정예" : (run.pending ? run.pending.row + 1 : 1) + "층"}</div>
+          <div class="zone">${run.endless ? `<b>심연 ${run.depth + 1}층</b> · ` : `<b>${run.zone + 1}구역</b> · `}${B.kind === "boss" ? "보스" : B.kind === "elite" ? "정예" : (run.pending ? run.pending.row + 1 : 1) + "층"}</div>
           <div class="hp-wrap"><div class="hpbar"><i id="hpFill"></i><span id="hpTxt"></span></div></div>
           <div class="stat" id="shieldStat">${ico("ball_shield")}<span>0</span></div>
           <div class="stat" id="goldStat">${ico("r_coin")}<span>0</span></div>
@@ -331,7 +366,7 @@
         <div class="arena">
           <canvas id="cvArena"></canvas>
           <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④남은샷</div>
-          ${B.kind === "boss" ? `<div class="boss-banner"><span class="tag">BOSS</span><b>${B.enemies[0].name}</b><span>${B.enemies[0].gimmick === "crystal" ? "수정 페그를 세운다" : B.enemies[0].gimmick === "rotate" ? "매 턴 보드를 돌린다" : "페그를 용암으로 녹인다"}</span></div>` : B.kind === "elite" ? `<div class="boss-banner"><span class="tag">ELITE</span><b>${B.enemies[0].name}</b><span>강력한 적이 길을 막는다</span></div>` : ""}
+          ${B.kind === "boss" ? `<div class="boss-banner"><span class="tag">BOSS</span><b>${B.enemies[0].name}</b><span>${[B.enemies[0].gimmick, B.enemies[0].gimmick2].filter(Boolean).map(g => g === "crystal" ? "수정 소환" : g === "rotate" ? "보드 회전" : "용암 페그").join(" · ")}</span></div>` : B.kind === "elite" ? `<div class="boss-banner"><span class="tag">ELITE</span><b>${B.enemies[0].name}</b><span>강력한 적이 길을 막는다</span></div>` : ""}
         </div>
         <div class="board-wrap">
           <canvas id="cvBoard"></canvas>
@@ -982,9 +1017,29 @@
 
     // 피해 적용
     hitEnemyByIndex(B.enemies.indexOf(target), dmg, true);
+    // 린 패시브: 5콤보 이상이면 번개가 다른 적을 한 번 더 때린다
+    if (run.heroId === "rin" && (B.maxCombo || 0) >= 5) {
+      const others = B.enemies.filter(e => e.alive && e !== target);
+      const victim = others[0] || (target.alive ? target : null);
+      if (victim) {
+        const rect2 = $("#cvArena").getBoundingClientRect();
+        const alive2 = B.enemies.filter(e => e.alive);
+        const sp2 = enemySpots(alive2.length, rect2.width, rect2.height)[alive2.indexOf(victim)];
+        if (sp2) {
+          S.burstArena(sp2.x, sp2.baseY - sp2.h * 0.45, "#ffe066", 16);
+          arenaFloat(sp2.x, sp2.baseY - sp2.h * 0.55, "번개 -9", "#ffe066", true);
+        }
+        hitEnemyByIndex(B.enemies.indexOf(victim), 9, false);
+      }
+    }
     if (B.enemyBomb) {
       B.enemies.forEach(e => { if (e.alive) hitEnemyByIndex(B.enemies.indexOf(e), Math.round(B.enemyBomb), false); });
       B.enemyBomb = 0;
+    }
+    // 속성·유물 전체 피해 (화염 공명, 폭풍의 눈)
+    if (B.enemyBolt) {
+      B.enemies.forEach(e => { if (e.alive) hitEnemyByIndex(B.enemies.indexOf(e), Math.round(B.enemyBolt), false); });
+      B.enemyBolt = 0;
     }
     // 구슬 부가 효과
     if (ballInfo) {
@@ -1068,6 +1123,12 @@
         const before = run.shield;
         BB.damage(run, atk);
         const lost = Math.max(0, atk - before);
+        const absorbed = Math.min(before, atk);
+        const sg = BB.fx(run).shieldGold;
+        if (sg && absorbed > 0) {
+          const gg = BB.gainGold(run, sg);
+          arenaFloat(rect.width * 0.3, rect.height * 0.3, "성배 +" + gg, "#ffe066");
+        }
         S.heroHurt = 1;
         BShake(6);
         BB.audio.hurt();
@@ -1091,34 +1152,44 @@
     const B = BB.battle;
     const boss = B.enemies.find(e => e.boss && e.alive);
     if (!boss) return;
-    if (boss.gimmick === "crystal") {
-      let added = 0;
-      const normals = B.pegs.filter(p => !p.alive && p.type === "normal");
-      normals.slice(0, 2).forEach(p => { p.alive = true; p.type = "crystal"; p.hp = 2; p.born = 0.8; added++; });
-      if (added) toast("수정 여왕이 수정 페그를 세웠다", 1500);
-    } else if (boss.gimmick === "rotate") {
-      const cx = B.w / 2, cy = B.h * 0.42, a = 0.20;
-      B.pegs.forEach(p => {
-        const dx = p.x - cx, dy = p.y - cy;
-        p.x = cx + dx * Math.cos(a) - dy * Math.sin(a);
-        p.y = cy + dx * Math.sin(a) + dy * Math.cos(a);
-      });
-      B.gimmickBurst = 1;
-      toast("태엽 거인이 보드를 돌렸다", 1400);
-    } else if (boss.gimmick === "lava") {
-      const cand = B.pegs.filter(p => p.alive && p.type === "normal");
-      if (cand.length) {
-        const p = pick(cand); p.type = "lava";
-        BB.burst(p.x, p.y, "#ff7a3a", 16);
-        toast("심연의 용이 페그를 녹였다", 1400);
+    const apply = kind => {
+      if (kind === "crystal") {
+        let added = 0;
+        const normals = B.pegs.filter(p => !p.alive && p.type === "normal");
+        normals.slice(0, 2).forEach(p => { p.alive = true; p.type = "crystal"; p.hp = 2; p.born = 0.8; added++; });
+        if (added) toast(boss.name + "이(가) 수정 페그를 세웠다", 1500);
+      } else if (kind === "rotate") {
+        const cx = B.w / 2, cy = B.h * 0.42, a = 0.20;
+        B.pegs.forEach(p => {
+          const dx = p.x - cx, dy = p.y - cy;
+          p.x = cx + dx * Math.cos(a) - dy * Math.sin(a);
+          p.y = cy + dx * Math.sin(a) + dy * Math.cos(a);
+        });
+        B.gimmickBurst = 1;
+        toast(boss.name + "이(가) 보드를 돌렸다", 1400);
+      } else if (kind === "lava") {
+        const cand = B.pegs.filter(p => p.alive && p.type === "normal");
+        if (cand.length) {
+          const p = pick(cand); p.type = "lava";
+          BB.burst(p.x, p.y, "#ff7a3a", 16);
+          toast(boss.name + "이(가) 페그를 녹였다", 1400);
+        }
       }
-    }
+    };
+    apply(boss.gimmick);
+    if (boss.gimmick2) apply(boss.gimmick2);
   }
 
   function endShotCleanup() {
     const B = BB.battle, run = BB.run;
     if (!B) return;
     B.enemies.forEach(e => { if (e.hitFlash) e.hitFlash = 0; });
+    // 시간의 모래 유물: 확률로 모든 적 행동 지연
+    const sandC = BB.fx(run).delayChance;
+    if (sandC && Math.random() < sandC) {
+      B.enemies.forEach(e => { if (e.alive) e.timer += 1; });
+      toast("시간의 모래 — 모든 적의 행동이 1샷 늦춰졌다", 1400);
+    }
     BB.nextShot();
     // 마력탄 회복: 루미 패시브 외 추가 없음
     updateHud(); renderSlots();
@@ -1500,6 +1571,9 @@
           <li><b>적 머리 위 숫자</b>는 공격까지 남은 샷. 0이 되면 적이 공격해요.</li>
           <li>아래 <b>구슬 슬롯</b>을 눌러 다음에 쏠 구슬을 바꿀 수 있어요.</li>
           <li>에메랄드 페그는 부서진 페그를 되살리고, 폭탄 통은 두 번 맞히면 터져요.</li>
+          <li><b>불·얼음·번개 페그</b>를 한 샷에 3개 맞히면 속성 공명이 터져요. 보드 왼쪽 위 게이지로 확인해요.</li>
+          <li><b>청록 가속 링</b>을 통과하면 구슬이 빨라지고 위력이 붙어요. 금빛 범퍼는 튕겨내고, 하나는 좌우로 움직여요.</li>
+          <li>3구역 보스를 넘으면 <b>끝없는 심연</b>이 열려요. 층마다 적이 강해지고 보스가 광폭해져요.</li>
         </ol>
       </div>
       <div class="mfoot"><button class="btn gold wide" data-close>알겠어요</button></div>`, {});
@@ -1538,6 +1612,10 @@
     S.over = true; S.busy = true;
     BB.audio.stopBgm(); BB.audio.lose();
     BB.run.over = true; clearSave();
+    if (BB.run.endless) {
+      if ((S.meta.endlessBest || 0) < (BB.run.depth || 0)) S.meta.endlessBest = BB.run.depth || 0;
+      saveMeta();
+    }
     setTimeout(() => {
       openModal(`
         <div class="mhead"><h3>모험이 끝났다</h3></div>
@@ -1545,9 +1623,9 @@
           <div class="result">
             <div class="spr">${ico(BB.run.hero.sprite)}</div>
             <div class="big">쓰러졌다…</div>
-            <div class="sub">${BB.ZONES[BB.run.zone].name} · ${BB.run.stats.kills}마리 처치 · ${BB.run.stats.shots}샷</div>
+            <div class="sub">${BB.run.endless ? "심연 " + ((BB.run.depth || 0) + 1) + "층 · " : ""}${BB.ZONES[BB.run.zone].name} · ${BB.run.stats.kills}마리 처치 · ${BB.run.stats.shots}샷</div>
             <div class="stats">
-              <span class="chip">도달 ${BB.run.zone + 1}구역</span>
+              <span class="chip">도달 ${BB.run.endless ? "심연 " + ((BB.run.depth || 0) + 1) + "층" : BB.run.zone + 1 + "구역"}</span>
               <span class="chip">골드 ${BB.run.gold}</span>
               <span class="chip">최고 콤보 ${BB.run.stats.maxCombo}</span>
             </div>
