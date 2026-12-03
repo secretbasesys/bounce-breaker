@@ -9,13 +9,13 @@ errs = []
 FIRE = """() => {
   const B = BB.battle;
   if (!B || B.phase !== 'aim' || BBUI.busy) return null;
-  const pegs = B.pegs.filter(p => p.alive && p.y > 60 && p.y < B.h * 0.8);
+  const pegs = B.pegs.filter(p => p.alive && p.y > B.h * 0.18 && p.y < B.h * 0.55);
   if (!pegs.length) return null;
   // 주변에 페그가 많은 지점을 고른다
   let best = null, bs = -1;
   for (const p of pegs) {
     let s = 0;
-    for (const q of pegs) if (Math.hypot(p.x - q.x, p.y - q.y) < 70) s++;
+    for (const q of pegs) if (Math.hypot(p.x - q.x, p.y - q.y) < 60) s++;
     s += (p.y < B.h * 0.5 ? 2 : 0);
     if (s > bs) { bs = s; best = p; }
   }
@@ -33,12 +33,13 @@ with sync_playwright() as p:
     pg.click('[data-act="new"]'); pg.wait_for_timeout(250)
     pg.evaluate(f"document.querySelector('[data-hero=\"{HERO}\"]').click()"); pg.wait_for_timeout(200)
     pg.click('[data-act="go"]'); pg.wait_for_timeout(500)
+    pg.evaluate('BBUI.speed=3')
 
     t0 = time.time()
     shots_total = 0
     battles = 0
     log = []
-    while time.time() - t0 < 200:
+    while time.time() - t0 < 260:
         st = pg.evaluate("""() => ({scr: BBUI.screen, modal: !!document.querySelector('#modal .modal'), battle: !!BB.battle, hp: BB.run?BB.run.hp:null, zone: BB.run?BB.run.zone:null, gold: BB.run?BB.run.gold:null})""")
         if st['scr'] == 'title':
             print('END title')
@@ -63,7 +64,9 @@ with sync_playwright() as p:
             pg.wait_for_timeout(350)
             continue
         if st['scr'] == 'battle':
-            battles += 0 if getattr(pg, '_bcount', False) else 1
+            bstat = pg.evaluate("() => ({kind: BB.battle.kind, e: BB.battle.enemies.map(e=>[e.name,Math.round(e.hp),e.maxHp,e.atk,e.every]), sh: BB.run.stats.shots})")
+            if not getattr(pg, '_blog', None) or pg._blog != bstat['e']:
+                log.append(bstat); pg._blog = bstat['e']
             res = pg.evaluate(FIRE)
             if res:
                 shots_total += 1
@@ -86,5 +89,6 @@ with sync_playwright() as p:
     end = pg.evaluate("""() => ({scr: BBUI.screen, zone: BB.run?BB.run.zone:null, hp: BB.run?BB.run.hp:null, gold: BB.run?BB.run.gold:null, shots: BB.run?BB.run.stats.shots:null, kills: BB.run?BB.run.stats.kills:null, modal: document.querySelector('#modal')?document.querySelector('#modal').innerText.slice(0,120):null})""")
     print('END', end)
     print('shots fired by bot', shots_total, 'errors', len(errs), errs[:6])
+    print('battle log', json.dumps(log, ensure_ascii=False)[:1200])
     pg.screenshot(path=os.path.join(os.path.dirname(__file__), 'shots', f'bot_{HERO}.png'))
     b.close()

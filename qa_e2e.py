@@ -2,7 +2,7 @@ import os, sys, json, time
 os.environ['LD_LIBRARY_PATH'] = '/workspace/.cache/sysroot/usr/lib/x86_64-linux-gnu:/workspace/.cache/sysroot/lib/x86_64-linux-gnu'
 from playwright.sync_api import sync_playwright
 
-URL = "file:///workspace/downloads/bounce-breaker.html"
+URL = "file:///workspace/downloads/bb_e2e_1796328705.html"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(ROOT, "shots")
 errs = []

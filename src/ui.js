@@ -324,6 +324,7 @@
           <div class="hp-wrap"><div class="hpbar"><i id="hpFill"></i><span id="hpTxt"></span></div></div>
           <div class="stat" id="shieldStat">${ico("ball_shield")}<span>0</span></div>
           <div class="stat" id="goldStat">${ico("r_coin")}<span>0</span></div>
+          <button class="iconb" id="codexBtn">${ico("r_book")}</button>
           <button class="iconb" data-act="pause">Ⅱ</button>
         </div>
         <div class="arena">
@@ -337,11 +338,11 @@
           <div class="guide" id="guide" style="display:none">끌어서 조준, 떼면 발사!</div>
         </div>
         <div class="ballbar">
-          <div class="powerbox"><div class="lb">이번 샷 위력</div><div class="val" id="powerVal">0</div></div>
+          <div class="powerbox"><div class="lb">이번 샷 위력</div><div class="val" id="powerVal">0</div><div class="sub" id="powerSub">피해 0</div></div>
           <div class="slots" id="slots"></div>
           <div class="side">
-            <button class="mini" id="swapBtn">구슬 교체</button>
-            <div class="shield-mini">${ico("ball_shield")}<span id="shieldMini">0</span></div>
+            <button class="mini" id="swapBtn">교체</button>
+            <button class="mini" id="rerollBtn">리롤</button>
           </div>
         </div>
       </section>`);
@@ -359,6 +360,19 @@
     };
     $("#speedBtn").onclick = () => { S.speed = S.speed === 1 ? 2 : 1; $("#speedBtn").classList.toggle("on", S.speed === 2); $("#speedBtn").textContent = S.speed === 2 ? "2× 빠름" : "2×"; };
     $("#swapBtn").onclick = swapModal;
+    $("#codexBtn").onclick = () => { S.paused = false; codexModal(); };
+    S.rerolled = false;
+    $("#rerollBtn").onclick = () => {
+      if (S.rerolled) { toast("리롤은 전투당 1회예요", 1200); return; }
+      const run = BB.run;
+      const pool = run.balls.concat(run.bag);
+      const eq = run.balls.length;
+      for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      run.balls = pool.slice(0, eq);
+      run.bag = pool.slice(eq);
+      S.rerolled = true;
+      BB.audio.click(); renderSlots(); toast("구슬을 다시 뽑았다!", 1100);
+    };
     $('[data-act="pause"]').onclick = pauseModal;
     const ro = new ResizeObserver(() => { fitCanvas(cvA); fitCanvas(cvB); BB.resize(cvB.clientWidth, cvB.clientHeight); });
     ro.observe(cvA); ro.observe(cvB);
@@ -425,6 +439,13 @@
     if (p) {
       p.textContent = Math.round(B.power);
       p.classList.toggle("hot", B.power >= 30);
+      const fx = BB.run ? BB.fx(BB.run) : { dmgMul: 0 };
+      const est = Math.round(B.power * (1 + (fx.dmgMul || 0)));
+      const sub = $("#powerSub");
+      if (sub) {
+        if (B.critMul && B.critMul > 1) { sub.textContent = "치명타 ×" + (B.critMul % 1 ? B.critMul.toFixed(1) : B.critMul); sub.classList.add("crit"); }
+        else { sub.textContent = "피해 " + est; sub.classList.remove("crit"); }
+      }
     }
     updateHud();
   }
@@ -499,7 +520,7 @@
       const dt = Math.min(0.05, raw) * S.speed;
       S.time += dt;
       if (BB.battle) {
-        BB.step(dt);
+        if (!S.paused) BB.step(dt);
         drawBoardFrame(dt);
         drawArena(dt);
         updatePower();
@@ -586,6 +607,20 @@
       ctx.beginPath(); ctx.ellipse(hx, gy - hh * 0.45, hw * 0.58, hh * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
     }
     if (heroSpr && heroSpr.complete) ctx.drawImage(heroSpr, hx - hw / 2, hy + Math.sin(S.time * 2) * 1.5, hw, hh);
+    if (S.charge > 0) {
+      const cx0 = hx + hw * 0.42, cy0 = hy + hh * 0.4;
+      const rr = 6 + (1 - S.charge) * 26;
+      const col = run.hero.shot === "fire" ? "255,140,60" : run.hero.shot === "bolt" ? "255,230,100" : run.hero.shot === "wave" ? "140,230,255" : "180,140,255";
+      ctx.globalAlpha = 0.55;
+      const g2 = ctx.createRadialGradient(cx0, cy0, 1, cx0, cy0, rr);
+      g2.addColorStop(0, "rgba(255,255,255,.95)");
+      g2.addColorStop(0.4, "rgba(" + col + ",.8)");
+      g2.addColorStop(1, "rgba(" + col + ",0)");
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(cx0, cy0, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      S.charge = Math.max(0, S.charge - dt * 4);
+    }
     if (S.heroHurt > 0) {
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = "rgba(255,90,80," + S.heroHurt * 0.5 + ")";
@@ -705,6 +740,12 @@
       ctx.fillStyle = "rgba(255,240,200," + S.arenaFlash * 0.45 + ")";
       ctx.fillRect(0, 0, w, h);
       S.arenaFlash = Math.max(0, S.arenaFlash - dt * 3);
+    }
+    if (S.heroHurt > 0.2) {
+      const g3 = ctx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.8);
+      g3.addColorStop(0, "rgba(220,40,50,0)");
+      g3.addColorStop(1, "rgba(220,40,50," + S.heroHurt * 0.5 + ")");
+      ctx.fillStyle = g3; ctx.fillRect(0, 0, w, h);
     }
     ctx.restore();
   }
@@ -838,7 +879,10 @@
       x1: sp.x, y1: sp.baseY - sp.h * 0.4, arc: rect.height * 0.12,
       t: 0, dur: 0.42, dmg, target: B.enemies.indexOf(target), trail: []
     };
+    S.charge = 1;
     if (BB.audio) BB.audio.shoot();
+    await wait(180);
+    S.charge = 0;
     await wait(430);
 
     // 피해 적용
@@ -1016,6 +1060,7 @@
     BB.audio.win();
     const gold = Math.round((B.kind === "boss" ? 60 : B.kind === "elite" ? 32 : 18) * (1 + (BB.fx(run).goldMul || 0)));
     BB.gainGold(run, gold);
+    BB.heal(run, 6);
     run.stats.zones = Math.max(run.stats.zones, run.zone + (B.kind === "boss" ? 1 : 0));
     $("#cvArena") && toast("전투 승리! +" + gold + " 골드", 1400);
     setTimeout(() => {
@@ -1033,11 +1078,11 @@
     const rp = BB.RELICS.filter(r => !run.relics.includes(r.id));
     if (rp.length) opts.push({ kind: "relic", data: pick(rp) });
     const extras = [
-      { kind: "heal", amount: Math.round(run.maxHp * 0.22) },
+      { kind: "heal", amount: Math.round(run.maxHp * 0.28) },
       { kind: "gold", amount: 34 },
       { kind: "upgrade" }
     ];
-    const ex = pick(extras);
+    const ex = (run.hp < run.maxHp * 0.55) ? extras[0] : pick(extras);
     if (ex.kind === "upgrade" && !run.balls.concat(run.bag).some(b => b.lv < 3)) ex.kind = "gold", ex.amount = 34;
     opts.push(ex);
     while (opts.length < 3) opts.push({ kind: "gold", amount: 22 });
@@ -1291,6 +1336,7 @@
   /* ---------------------------------------------------------- 일시정지/도움말 */
   function pauseModal() {
     const run = BB.run;
+    S.paused = true;
     const inBattle = !!BB.battle && S.screen === "battle";
     openModal(`
       <div class="mhead"><h3>잠시 쉼</h3><button class="close" data-close>✕</button></div>
@@ -1319,13 +1365,15 @@
       </div>`, {});
     const m = $("#modal");
     m.querySelector('[data-act="mute"]').onclick = () => { BB.audio.setMute(!BB.audio.isMuted()); pauseModal(); };
-    m.querySelector('[data-act="codex"]').onclick = codexModal;
+    m.querySelector('[data-act="codex"]').onclick = () => { S.paused = false; codexModal(); };
     m.querySelector('[data-act="quit"]').onclick = () => {
       if (!confirm("정말 모험을 포기할까요? 이번 기록은 사라져요.")) return;
-      BB.run.over = true; clearSave(); closeModal(); titleScreen();
+      S.paused = false; BB.run.over = true; clearSave(); closeModal(); titleScreen();
     };
-    m.querySelector("[data-close]").onclick = () => closeModal();
-    m.querySelectorAll("[data-close].wide").forEach(b => b.onclick = () => closeModal());
+    const resume = () => { S.paused = false; closeModal(); };
+    m.querySelector("[data-close]").onclick = resume;
+    m.querySelectorAll("[data-close].wide").forEach(b => b.onclick = resume);
+    m.onclick = e => { if (e.target === m) resume(); };
   }
 
   function helpModal() {

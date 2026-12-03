@@ -24,28 +24,28 @@ BB.ZONES = [
 /* ------------------------------------------------------------ 영웅 */
 BB.HEROES = [
   {
-    id: "lumi", name: "루미", title: "연금술사", sprite: "h_lumi", hp: 56, color: "#8f7bf0",
+    id: "lumi", name: "루미", title: "연금술사", sprite: "h_lumi", hp: 70, color: "#8f7bf0",
     balls: ["magic", "split"],
     passive: "연금 폭발", passiveDesc: "매 샷 시작 시 30% 확률로 무작위 페그 1개가 황금 별이 된다.",
     desc: "물약 한 병이면 무엇이든 될 수 있다고 믿는 명랑한 연금술사.",
     shot: "orb"
   },
   {
-    id: "kai", name: "카이", title: "화염기사", sprite: "h_kai", hp: 64, color: "#ff7a5a",
+    id: "kai", name: "카이", title: "화염기사", sprite: "h_kai", hp: 78, color: "#ff7a5a",
     balls: ["flame", "boulder"],
     passive: "불꽃 심장", passiveDesc: "황금 별(치명타) 페그의 위력이 2배가 아니라 2.6배가 된다.",
     desc: "불꽃을 벗 삼아 싸우는 기사. 마지막 한 발까지 물러서지 않는다.",
     shot: "fire"
   },
   {
-    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 50, color: "#ffcf4d",
+    id: "rin", name: "린", title: "번개궁수", sprite: "h_rin", hp: 64, color: "#ffcf4d",
     balls: ["chain", "pierce"],
     passive: "전격 추적", passiveDesc: "한 샷에서 6콤보를 달성하면 번개가 적 1명을 추가로 때린다(피해 5).",
     desc: "바람보다 빠른 화살을 쏘는 궁수. 번개줄을 타고 숨는다.",
     shot: "bolt"
   },
   {
-    id: "bram", name: "브람", title: "철벽수도사", sprite: "h_bram", hp: 70, color: "#8ba4c0",
+    id: "bram", name: "브람", title: "철벽수도사", sprite: "h_bram", hp: 86, color: "#8ba4c0",
     balls: ["shield", "rubber"],
     passive: "철벽", passiveDesc: "매 샷 시작 시 방어막을 3 얻는다.",
     desc: "달걀도 깨지 않는 주먹을 단련한 수도사. 지키는 것이 곧 공격이다.",
@@ -126,29 +126,29 @@ BB.RELICS.forEach(r => BB.RELIC[r.id] = r);
 
 /* ------------------------------------------------------------ 몬스터 */
 BB.ENEMIES = {
-  slime: { name: "끈적 슬라임", sprite: "m_slime", hp: 46, atk: 4, every: 3, size: 1.0 },
-  bat: { name: "동굴 박쥐", sprite: "m_bat", hp: 40, atk: 5, every: 3, size: 0.9 },
-  mushroom: { name: "포자 버섯", sprite: "m_mushroom", hp: 54, atk: 4, every: 4, size: 1.0 },
-  crab: { name: "수정 게", sprite: "m_crab", hp: 64, atk: 5, every: 3, size: 1.0 },
-  rat: { name: "톱니 쥐", sprite: "m_rat", hp: 98, atk: 6, every: 3, size: 1.0 },
-  clockknight: { name: "태엽 기사", sprite: "m_clockknight", hp: 118, atk: 6, every: 4, size: 1.05 },
-  mimic: { name: "마법 책 미믹", sprite: "m_mimic", hp: 128, atk: 7, every: 4, size: 1.05 },
-  wisp: { name: "촛불 위습", sprite: "m_wisp", hp: 94, atk: 8, every: 4, size: 1.0 },
-  toad: { name: "용암 두꺼비", sprite: "m_toad", hp: 158, atk: 9, every: 4, size: 1.1 },
-  imp: { name: "마그마 임프", sprite: "m_imp", hp: 146, atk: 10, every: 3, size: 1.0 },
-  hound: { name: "재의 사냥개", sprite: "m_hound", hp: 172, atk: 11, every: 3, size: 1.1 },
-  golem: { name: "철벽 골렘", sprite: "m_golem", hp: 205, atk: 10, every: 4, size: 1.15 },
-  wraith: { name: "심연 망령", sprite: "m_wraith", hp: 156, atk: 12, every: 3, size: 1.05 },
+  slime: { name: "끈적 슬라임", sprite: "m_slime", hp: 150, atk: 3, every: 4, size: 1.0 },
+  bat: { name: "동굴 박쥐", sprite: "m_bat", hp: 135, atk: 4, every: 4, size: 0.9 },
+  mushroom: { name: "포자 버섯", sprite: "m_mushroom", hp: 160, atk: 3, every: 4, size: 1.0 },
+  crab: { name: "수정 게", sprite: "m_crab", hp: 175, atk: 4, every: 4, size: 1.0 },
+  rat: { name: "톱니 쥐", sprite: "m_rat", hp: 300, atk: 5, every: 4, size: 1.0 },
+  clockknight: { name: "태엽 기사", sprite: "m_clockknight", hp: 340, atk: 5, every: 4, size: 1.05 },
+  mimic: { name: "마법 책 미믹", sprite: "m_mimic", hp: 360, atk: 6, every: 4, size: 1.05 },
+  wisp: { name: "촛불 위습", sprite: "m_wisp", hp: 260, atk: 6, every: 4, size: 1.0 },
+  toad: { name: "용암 두꺼비", sprite: "m_toad", hp: 500, atk: 7, every: 4, size: 1.1 },
+  imp: { name: "마그마 임프", sprite: "m_imp", hp: 460, atk: 8, every: 4, size: 1.0 },
+  hound: { name: "재의 사냥개", sprite: "m_hound", hp: 540, atk: 9, every: 4, size: 1.1 },
+  golem: { name: "철벽 골렘", sprite: "m_golem", hp: 620, atk: 8, every: 4, size: 1.15 },
+  wraith: { name: "심연 망령", sprite: "m_wraith", hp: 500, atk: 10, every: 4, size: 1.05 },
 
   // elites
-  crab_king: { name: "수정 게 왕", sprite: "m_crab", hp: 178, atk: 7, every: 3, size: 1.3, elite: true, tint: "#8fe8ff" },
-  clock_warden: { name: "태엽 파수꾼", sprite: "m_clockknight", hp: 246, atk: 8, every: 3, size: 1.28, elite: true, tint: "#ffcf4d" },
-  ash_titan: { name: "재의 거인", sprite: "m_golem", hp: 310, atk: 12, every: 4, size: 1.32, elite: true, tint: "#ff8a4d" },
+  crab_king: { name: "수정 게 왕", sprite: "m_crab", hp: 620, atk: 6, every: 4, size: 1.3, elite: true, tint: "#8fe8ff" },
+  clock_warden: { name: "태엽 파수꾼", sprite: "m_clockknight", hp: 860, atk: 7, every: 4, size: 1.28, elite: true, tint: "#ffcf4d" },
+  ash_titan: { name: "재의 거인", sprite: "m_golem", hp: 1100, atk: 10, every: 4, size: 1.32, elite: true, tint: "#ff8a4d" },
 
   // bosses
-  queen: { name: "수정 여왕", sprite: "b_queen", hp: 430, atk: 10, every: 3, size: 1.5, boss: true, gimmick: "crystal" },
-  titan: { name: "태엽 거인", sprite: "b_titan", hp: 610, atk: 13, every: 4, size: 1.5, boss: true, gimmick: "rotate" },
-  dragon: { name: "심연의 용", sprite: "b_dragon", hp: 820, atk: 16, every: 3, size: 1.55, boss: true, gimmick: "lava" }
+  queen: { name: "수정 여왕", sprite: "b_queen", hp: 1200, atk: 8, every: 3, size: 1.5, boss: true, gimmick: "crystal" },
+  titan: { name: "태엽 거인", sprite: "b_titan", hp: 1700, atk: 10, every: 4, size: 1.5, boss: true, gimmick: "rotate" },
+  dragon: { name: "심연의 용", sprite: "b_dragon", hp: 2300, atk: 13, every: 3, size: 1.55, boss: true, gimmick: "lava" }
 };
 
 /* ------------------------------------------------------------ 구역별 전투 편성 */
@@ -157,19 +157,19 @@ BB.ZONE_PLAN = [
     normal: ["slime", "bat", "mushroom", "crab"],
     elite: "crab_king", boss: "queen",
     waves: [["slime", "bat"], ["mushroom", "slime"], ["bat", "crab"], ["crab", "mushroom", "slime"]],
-    hpScale: 1.0
+    hpScale: 0.85
   },
   { // 2 시계탑 유적
     normal: ["rat", "clockknight", "mimic", "wisp"],
     elite: "clock_warden", boss: "titan",
     waves: [["rat", "wisp"], ["clockknight", "rat"], ["mimic", "wisp"], ["clockknight", "rat", "mimic"]],
-    hpScale: 1.0
+    hpScale: 0.85
   },
   { // 3 심연 용광로
     normal: ["toad", "imp", "hound", "golem", "wraith"],
     elite: "ash_titan", boss: "dragon",
     waves: [["toad", "imp"], ["hound", "imp"], ["golem", "toad"], ["wraith", "hound", "imp"]],
-    hpScale: 1.0
+    hpScale: 0.85
   }
 ];
 
