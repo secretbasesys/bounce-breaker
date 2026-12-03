@@ -120,10 +120,10 @@
     $("#screen").querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
       BB.audio.unlock(); BB.audio.click();
       const a = b.dataset.act;
-      if (a === "new") heroSelect();
+      if (a === "new") { S.mode = null; heroSelect(); }
       else if (a === "continue") { const run = loadSave(); if (run) { BB.run = run; BB.run.hero = BB.HEROES.find(h => h.id === run.heroId) || BB.HEROES[0]; showMap(); } }
       else if (a === "daily") startDaily(dailyHero);
-      else if (a === "endless") startEndless(dailyHero);
+      else if (a === "endless") { S.mode = "endless"; heroSelect(); }
       else if (a === "codex") codexModal();
       else if (a === "help") helpModal();
       else if (a === "mute") { BB.audio.setMute(!BB.audio.isMuted()); titleScreen(); }
@@ -145,7 +145,7 @@
       </button>`).join("");
     setScreen(`
       <section class="screen scroll hero-pick">
-        <div class="top"><button class="btn ghost small" data-act="back">←</button><h2>영웅 선택</h2></div>
+        <div class="top"><button class="btn ghost small" data-act="back">←</button><h2>${S.mode === "endless" ? "끝없는 심연 · 영웅 선택" : "영웅 선택"}</h2></div>
         <div class="hero-cards">${cards}</div>
         <div class="asc-row">
           <span>승천</span>
@@ -156,7 +156,7 @@
         <div class="asc-row" id="ascDesc" style="padding-top:0">${BB.ASC[asc].desc}</div>
         <div class="spacer"></div>
         <div class="cta">
-          <button class="btn gold wide" data-act="go" style="font-size:17px">던전에 들어간다</button>
+          <button class="btn gold wide" data-act="go" style="font-size:17px">${S.mode === "endless" ? "심연에 들어간다" : "던전에 들어간다"}</button>
         </div>
       </section>`);
     const scr = $("#screen");
@@ -166,7 +166,11 @@
     sel.onchange = () => { scr.querySelector("#ascDesc").innerHTML = BB.ASC[+sel.value].desc; };
     scr.querySelector('[data-act="go"]').onclick = () => {
       BB.audio.unlock(); BB.audio.click();
-      startRun(S.selHero, { asc: +sel.value });
+      if (S.mode === "endless") {
+        const hero = BB.HEROES.find(h => h.id === S.selHero) || BB.HEROES[0];
+        S.mode = null;
+        startEndless(hero, +sel.value);
+      } else startRun(S.selHero, { asc: +sel.value });
     };
   }
 
@@ -180,8 +184,8 @@
     if (!S.meta.help) { S.meta.help = true; saveMeta(); }
   }
 
-  function startEndless(hero) {
-    startRun(hero.id, { asc: S.meta.asc || 0, endless: true });
+  function startEndless(hero, asc) {
+    startRun(hero.id, { asc: (asc != null ? asc : (S.meta.asc || 0)), endless: true });
     toast("끝없는 심연 — 층마다 적이 강해집니다", 2200);
   }
 
