@@ -210,6 +210,7 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .map-body { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .map-head { padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 4px; flex: none; }
 .map-head .zrow { display: flex; align-items: center; gap: 8px; }
+.map-head .zrow .zones { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .map-head h2 { margin: 0; font-size: 17px; line-height: 1.25; color: var(--z, #8fe8ff); text-shadow: 0 2px 0 #000; }
 .map-head .zsub { font-size: 10px; color: #cbb8ff; }
 .map-head .stats { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -550,7 +551,7 @@ window.BB_ASSETS = {"b_dragon": "data:image/webp;base64,UklGRhwDAABXRUJQVlA4TA8D
 /* ==== src/data.js ==== */
 /* 바운스 브레이커 — 데이터 */
 window.BB = window.BB || {};
-BB.VERSION = "v1.3.1";
+BB.VERSION = "v1.3.2";
 
 /* ------------------------------------------------------------ 팔레트/구역 */
 BB.ZONES = [
@@ -2558,7 +2559,7 @@ BB.TIPS = [
         <div class="map-veil"></div>
         <div class="map-body">
           <div class="map-head">
-            <div class="zrow"><h2 style="--z:${z.accent}">${run.endless ? "심연 " + (run.depth + 1) + "층 · " : ""}${!run.endless ? run.zone + 1 + "구역 · " : ""}${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span></div>
+            <div class="zrow"><h2 style="--z:${z.accent}">${run.endless ? "심연 " + (run.depth + 1) + "층 · " : ""}${!run.endless ? run.zone + 1 + "구역 · " : ""}${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span><span class="zones">${dots}</span></div>
             <div class="zsub">${z.desc}</div>
             <div class="stats">
               <span class="chip">${ico("r_heart")} ${run.hp}/${run.maxHp}</span>
@@ -2567,7 +2568,6 @@ BB.TIPS = [
               <span class="chip">구슬 ${run.balls.length}</span>
               ${depthChip}
               <span style="flex:1"></span>
-              ${dots}
             </div>
           </div>
           <div class="map-panel"><div class="map-rows">${rowsHtml}</div></div>

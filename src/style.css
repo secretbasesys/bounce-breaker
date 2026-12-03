@@ -201,6 +201,7 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .map-body { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .map-head { padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 4px; flex: none; }
 .map-head .zrow { display: flex; align-items: center; gap: 8px; }
+.map-head .zrow .zones { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .map-head h2 { margin: 0; font-size: 17px; line-height: 1.25; color: var(--z, #8fe8ff); text-shadow: 0 2px 0 #000; }
 .map-head .zsub { font-size: 10px; color: #cbb8ff; }
 .map-head .stats { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

@@ -234,7 +234,7 @@
         <div class="map-veil"></div>
         <div class="map-body">
           <div class="map-head">
-            <div class="zrow"><h2 style="--z:${z.accent}">${run.endless ? "심연 " + (run.depth + 1) + "층 · " : ""}${!run.endless ? run.zone + 1 + "구역 · " : ""}${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span></div>
+            <div class="zrow"><h2 style="--z:${z.accent}">${run.endless ? "심연 " + (run.depth + 1) + "층 · " : ""}${!run.endless ? run.zone + 1 + "구역 · " : ""}${z.name}</h2><span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span><span class="zones">${dots}</span></div>
             <div class="zsub">${z.desc}</div>
             <div class="stats">
               <span class="chip">${ico("r_heart")} ${run.hp}/${run.maxHp}</span>
@@ -243,7 +243,6 @@
               <span class="chip">구슬 ${run.balls.length}</span>
               ${depthChip}
               <span style="flex:1"></span>
-              ${dots}
             </div>
           </div>
           <div class="map-panel"><div class="map-rows">${rowsHtml}</div></div>
