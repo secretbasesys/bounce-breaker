@@ -329,7 +329,8 @@
         </div>
         <div class="arena">
           <canvas id="cvArena"></canvas>
-          <div class="hint-target" id="hintTarget" style="display:none">적을 눌러 표적을 바꿀 수 있어요</div>
+          <div class="hint-target" id="hintTarget" style="display:none">적 탭=표적 · ⚔피해 · ④ 남은 샷</div>
+          ${B.kind === "boss" ? `<div class="boss-banner"><span class="tag">BOSS</span><b>${B.enemies[0].name}</b><span>${B.enemies[0].gimmick === "crystal" ? "수정 페그를 세운다" : B.enemies[0].gimmick === "rotate" ? "매 턴 보드를 돌린다" : "페그를 용암으로 녹인다"}</span></div>` : B.kind === "elite" ? `<div class="boss-banner"><span class="tag">ELITE</span><b>${B.enemies[0].name}</b><span>강력한 적이 길을 막는다</span></div>` : ""}
         </div>
         <div class="board-wrap">
           <canvas id="cvBoard"></canvas>
@@ -665,19 +666,27 @@
       ctx.fillStyle = e.hp / e.maxHp < 0.3 ? "#ff6a8a" : "#ff8a7a";
       ctx.fillRect(bx, by, hpw, 6);
       ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(bx, by, hpw, 2);
-      // 의도
+      // 의도: 평소엔 남은 샷, 다음 샷에 공격하면 피해량
       const danger = e.timer <= 1;
-      const pillW = 34, pillX = sp.x - pillW / 2, pillY = by - 18;
-      ctx.fillStyle = danger ? "rgba(90,16,26,.95)" : "rgba(20,14,40,.85)";
-      roundRect(ctx, pillX, pillY, pillW, 15, 6); ctx.fill();
+      const pillW = 48, pillX = sp.x - pillW / 2, pillY = by - 19;
+      ctx.fillStyle = danger ? "rgba(104,18,28,.96)" : "rgba(22,16,44,.9)";
+      roundRect(ctx, pillX, pillY, pillW, 17, 6); ctx.fill();
       ctx.strokeStyle = danger ? "#ff6a6a" : "#6a4bd8"; ctx.lineWidth = 1.5; ctx.stroke();
-      // 작은 검
+      // 검 아이콘
       ctx.strokeStyle = danger ? "#ffd0d0" : "#cfd6e6"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(pillX + 7, pillY + 11); ctx.lineTo(pillX + 11, pillY + 4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(pillX + 5, pillY + 9); ctx.lineTo(pillX + 9, pillY + 12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pillX + 6, pillY + 12); ctx.lineTo(pillX + 10, pillY + 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pillX + 4, pillY + 10); ctx.lineTo(pillX + 8, pillY + 13); ctx.stroke();
+      ctx.textAlign = "left";
       ctx.font = "bold 10px Galmuri11, sans-serif";
-      ctx.fillStyle = danger ? "#ffb0a8" : "#ffe9a8";
-      ctx.fillText(String(e.timer), pillX + 22, pillY + 11);
+      ctx.fillStyle = danger ? "#ffd0c8" : "#e9ddff";
+      ctx.fillText(String(e.atk), pillX + 13, pillY + 12);
+      // 남은 샷 배지
+      ctx.beginPath(); ctx.arc(pillX + pillW - 8, pillY + 8, 7, 0, Math.PI * 2);
+      ctx.fillStyle = danger ? "#ffcf4d" : "#3a2f63"; ctx.fill();
+      ctx.strokeStyle = danger ? "#7a3f10" : "#120c22"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = danger ? "#3a2405" : "#cbb8ff";
+      ctx.font = "bold 9px Galmuri11, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(danger ? "!" : String(e.timer), pillX + pillW - 8, pillY + 11);
       // 독
       if (e.poison) {
         ctx.fillStyle = "#7ee06a";
@@ -1354,7 +1363,7 @@
         <ul class="help-list">
           <li>아래에서 위로 <b>끌어서 조준</b>, 손을 떼면 발사!</li>
           <li>구슬이 떨어지면 모은 위력만큼 영웅이 공격해요.</li>
-          <li>적 머리 위 숫자는 <b>공격까지 남은 샷</b>이에요.</li>
+          <li>적 머리 위 <b>⚔피해</b>는 그 공격의 피해, 오른쪽 동그라미는 <b>공격까지 남은 샷</b>이에요.</li>
         </ul>
       </div>
       <div class="mfoot" style="flex-wrap:wrap">

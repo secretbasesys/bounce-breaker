@@ -274,7 +274,7 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .arena .hint-target {
   position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
   font-size: 9px; color: #e9ddff; background: rgba(20,12,40,.65); border: 1px solid #6a4bd8;
-  padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: normal; max-width: 92%; text-align: center;
 }
 
 .board-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px; }
@@ -301,6 +301,19 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
   border: 7px solid transparent; border-top-color: var(--gold);
 }
 @keyframes guideBob { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 4px); } }
+.boss-banner {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%);
+  z-index: 3; text-align: center; pointer-events: none;
+  background: linear-gradient(180deg, rgba(30,16,50,.94), rgba(16,10,30,.94));
+  border: 3px solid var(--gold); border-radius: 14px;
+  padding: 10px 22px; box-shadow: 0 0 0 3px rgba(36,26,51,.8), 0 0 34px rgba(255,180,80,.5);
+  animation: bossIn .5s cubic-bezier(.2,1.4,.4,1) both, bossOut .5s 1.7s both;
+}
+.boss-banner b { display: block; font-size: 19px; color: #ffe066; text-shadow: 0 3px 0 #7a3f10; letter-spacing: -0.02em; }
+.boss-banner span { display: block; font-size: 10px; color: #e9ddff; margin-top: 3px; }
+.boss-banner .tag { display: inline-block; font-size: 9px; color: #ffb0a8; border: 1px solid #b84a4a; border-radius: 999px; padding: 1px 7px; margin-bottom: 4px; }
+@keyframes bossIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.8); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes bossOut { from { opacity: 1; } to { opacity: 0; transform: translate(-50%, -60%) scale(.96); } }
 
 .ballbar {
   flex: none; height: 100px; padding: 6px 8px calc(6px + var(--safe));
