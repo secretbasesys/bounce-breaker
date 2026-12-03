@@ -347,6 +347,23 @@
             <button class="mini" id="rerollBtn">리롤</button>
           </div>
         </div>
+        <aside class="duo-panel left" aria-hidden="true">
+          <div class="dhead">이번 샷</div>
+          <div class="dpower"><span id="spPower">0</span><small>누적 위력</small></div>
+          <div class="drow"><span>콤보</span><b id="spCombo">0</b></div>
+          <div class="drow"><span>최고 콤보</span><b id="spComboMax">0</b></div>
+          <div class="drow"><span>표적</span><b id="spTarget">—</b></div>
+          <div class="dhp"><i id="spTargetHp"></i></div>
+          <div class="dhead">장착 구슬</div>
+          <div class="dballs" id="spBalls"></div>
+        </aside>
+        <aside class="duo-panel right" aria-hidden="true">
+          <div class="dhead">모험 정보</div>
+          <div class="dhero" id="spHero"></div>
+          <div class="dchips" id="spChips"></div>
+          <div class="dhead">장착 유물 <em id="spRelicCount"></em></div>
+          <div class="drelics" id="spRelics"></div>
+        </aside>
       </section>`);
     const cvA = $("#cvArena"), cvB = $("#cvBoard");
     S.ctxA = cvA.getContext("2d"); S.ctxB = cvB.getContext("2d");
@@ -419,6 +436,46 @@
     slots.querySelectorAll("[data-slot]").forEach(s => s.onclick = () => {
       run.ballSel = +s.dataset.slot; BB.audio.click(); renderSlots(); updatePower();
     });
+    renderDuo();
+  }
+
+  /* 데스크톱 양옆 패널 (전투 화면에서만, 과밀 대시보드 금지) */
+  function renderDuo() {
+    const run = BB.run, B = BB.battle;
+    if (!run || !B || !$("#spHero")) return;
+    const hero = $("#spHero");
+    hero.innerHTML = `<img src="${url(run.hero.sprite)}" alt=""><div><b>${run.hero.name} · ${run.hero.title}</b><span>${run.hero.passiveDesc}</span></div>`;
+    const chips = $("#spChips");
+    if (chips) chips.innerHTML = `
+      <span class="chip">${run.asc > 0 ? "승천 " + run.asc : "일반"}</span>
+      <span class="chip gold">${ico("r_coin")} ${run.gold}</span>
+      <span class="chip">샷 ${run.stats.shots}</span>
+      <span class="chip">처치 ${run.stats.kills}</span>`;
+    const balls = $("#spBalls");
+    if (balls) balls.innerHTML = run.balls.map((b, i) => {
+      const d = BB.BALL[b.id];
+      return `<div class="dball ${run.ballSel === i ? "on" : ""}">${ico(d.icon)}<span>${d.name}</span><b>Lv.${b.lv}</b></div>`;
+    }).join("") + (run.bag.length ? `<div class="dbag">가방 ${run.bag.length}</div>` : "");
+    const rc = $("#spRelicCount");
+    if (rc) rc.textContent = run.relics.length ? run.relics.length + "개" : "";
+    const rel = $("#spRelics");
+    if (rel) rel.innerHTML = run.relics.length
+      ? run.relics.map(id => { const r = BB.RELIC[id]; return r ? `<div class="dr" title="${r.name} — ${r.desc}">${ico(r.icon)}</div>` : ""; }).join("")
+      : `<div class="dnone">아직 없음</div>`;
+    refreshDuoStats();
+  }
+
+  function refreshDuoStats() {
+    const B = BB.battle;
+    if (!B || !$("#spPower")) return;
+    const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+    set("#spPower", Math.round(B.power));
+    set("#spCombo", B.combo || 0);
+    set("#spComboMax", B.maxCombo || 0);
+    const t = B.enemies[B.target];
+    set("#spTarget", t ? t.name : "—");
+    const hp = $("#spTargetHp");
+    if (hp) hp.style.width = t ? Math.round(clamp(t.hp / t.maxHp, 0, 1) * 100) + "%" : "0%";
   }
 
   function updateHud() {
@@ -450,9 +507,8 @@
       }
     }
     updateHud();
+    refreshDuoStats();
   }
-
-  /* ---------------------------------------------------------- 보드 입력 */
   function boardPos(e, cv) {
     const r = cv.getBoundingClientRect();
     return { x: (e.clientX - r.left), y: (e.clientY - r.top) };
@@ -637,75 +693,104 @@
       const sp = spots[i];
       const bob = Math.sin(S.time * 2 + i) * 1.6;
       const lunge = e.lunge > 0 ? e.lunge * 18 : 0;
-      const ex = sp.x - lunge, ey = sp.baseY - sp.h + 4 + bob;
+      // 라벨 스택(공격 의도 → HP → 이름)이 잘리지 않도록 스프라이트를 아래로 밀고 줄인다.
+      const STACK = 52;
+      let top = sp.baseY - sp.h + 4;
+      if (top < STACK + 4) top = STACK + 4;
+      const eh = Math.min(sp.h, Math.max(26, sp.baseY + 4 - top));
+      const ew = eh * 0.86;
+      const ey = top + bob;
+      const ex = sp.x - lunge;
+      const isTarget = B.target === B.enemies.indexOf(e);
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,.28)";
-      ctx.beginPath(); ctx.ellipse(sp.x, sp.baseY + 2, sp.w * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sp.x, sp.baseY + 2, ew * 0.36, 7, 0, 0, Math.PI * 2); ctx.fill();
+      if (isTarget) {
+        const g = ctx.createRadialGradient(sp.x, ey + eh * 0.45, 4, sp.x, ey + eh * 0.45, ew * 0.9);
+        g.addColorStop(0, "rgba(255,220,110," + (0.16 + Math.sin(S.time * 4) * 0.05) + ")");
+        g.addColorStop(1, "rgba(255,207,77,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(sp.x - ew, ey - 4, ew * 2, eh + 10);
+      }
       const spr = BB.img(e.sprite);
       if (spr && spr.complete) {
         if (e.hitFlash > 0) ctx.filter = "brightness(2.4) saturate(.3)";
-        ctx.drawImage(spr, ex - sp.w / 2, ey, sp.w, sp.h);
+        ctx.drawImage(spr, ex - ew / 2, ey, ew, eh);
         ctx.filter = "none";
       }
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
       if (e.lunge > 0) e.lunge = Math.max(0, e.lunge - dt * 5);
-      // 이름
+
+      // --- 이름표 (스프라이트 바로 위, 좌우 클램프)
       ctx.font = "9px Galmuri11, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(12,8,24,.75)";
       const nm = e.name;
-      const tw = ctx.measureText(nm).width + 8;
-      roundRect(ctx, sp.x - tw / 2, ey - 15, tw, 12, 4); ctx.fill();
-      ctx.fillStyle = e.boss ? "#ffcf4d" : e.elite ? "#ff9a7a" : "#e9ddff";
-      ctx.fillText(nm, sp.x, ey - 6);
-      // HP 바
-      const bw = Math.min(76, sp.w * 0.95), bx = sp.x - bw / 2, by = ey - 30;
-      ctx.fillStyle = "rgba(10,6,20,.8)";
+      const nameW = Math.min(94, Math.max(34, ctx.measureText(nm).width + 12), w - 8);
+      const nameX = clamp(sp.x - nameW / 2, 3, Math.max(3, w - 3 - nameW));
+      const nameY = ey - 17;
+      ctx.fillStyle = isTarget ? "rgba(72,48,8,.95)" : "rgba(12,8,24,.78)";
+      roundRect(ctx, nameX, nameY, nameW, 13, 4); ctx.fill();
+      if (isTarget) { ctx.strokeStyle = "rgba(255,207,77,.9)"; ctx.lineWidth = 1.2; ctx.stroke(); }
+      ctx.fillStyle = isTarget ? "#ffe066" : e.boss ? "#ffcf4d" : e.elite ? "#ff9a7a" : "#e9ddff";
+      ctx.fillText(nm, nameX + nameW / 2, nameY + 10, nameW - 8);
+
+      // --- HP 바 (이름표 위)
+      const bw = Math.min(70, Math.max(40, ew * 0.95), w - 10);
+      const bx = clamp(sp.x - bw / 2, 5, Math.max(5, w - 5 - bw));
+      const by = ey - 30;
+      ctx.fillStyle = "rgba(10,6,20,.82)";
       roundRect(ctx, bx - 2, by - 2, bw + 4, 10, 4); ctx.fill();
       ctx.fillStyle = "#4a1f2c"; ctx.fillRect(bx, by, bw, 6);
       const hpw = clamp(e.hp / e.maxHp, 0, 1) * bw;
       ctx.fillStyle = e.hp / e.maxHp < 0.3 ? "#ff6a8a" : "#ff8a7a";
       ctx.fillRect(bx, by, hpw, 6);
       ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(bx, by, hpw, 2);
-      // 의도: 평소엔 남은 샷, 다음 샷에 공격하면 피해량
+
+      // --- 공격 의도 (HP 바 위): ⚔피해 + 공격까지 남은 샷
       const danger = e.timer <= 1;
-      const pillW = 48, pillX = sp.x - pillW / 2, pillY = by - 19;
-      ctx.fillStyle = danger ? "rgba(104,18,28,.96)" : "rgba(22,16,44,.9)";
-      roundRect(ctx, pillX, pillY, pillW, 17, 6); ctx.fill();
-      ctx.strokeStyle = danger ? "#ff6a6a" : "#6a4bd8"; ctx.lineWidth = 1.5; ctx.stroke();
+      const pillW = 46, pillX = clamp(sp.x - pillW / 2, 4, Math.max(4, w - 4 - pillW)), pillY = ey - 50;
+      ctx.fillStyle = danger ? "rgba(104,18,28,.96)" : "rgba(22,16,44,.92)";
+      roundRect(ctx, pillX, pillY, pillW, 16, 6); ctx.fill();
+      ctx.strokeStyle = danger ? "#ff6a6a" : "#6a4bd8"; ctx.lineWidth = 1.4; ctx.stroke();
       // 검 아이콘
-      ctx.strokeStyle = danger ? "#ffd0d0" : "#cfd6e6"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(pillX + 6, pillY + 12); ctx.lineTo(pillX + 10, pillY + 5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(pillX + 4, pillY + 10); ctx.lineTo(pillX + 8, pillY + 13); ctx.stroke();
+      ctx.strokeStyle = danger ? "#ffd0d0" : "#cfd6e6"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pillX + 6, pillY + 11.5); ctx.lineTo(pillX + 10, pillY + 4.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pillX + 4, pillY + 9.5); ctx.lineTo(pillX + 8, pillY + 12.5); ctx.stroke();
       ctx.textAlign = "left";
       ctx.font = "bold 10px Galmuri11, sans-serif";
       ctx.fillStyle = danger ? "#ffd0c8" : "#e9ddff";
-      ctx.fillText(String(e.atk), pillX + 13, pillY + 12);
+      ctx.fillText(String(e.atk), pillX + 13, pillY + 11.5);
       // 남은 샷 배지
-      ctx.beginPath(); ctx.arc(pillX + pillW - 8, pillY + 8, 7, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(pillX + pillW - 8, pillY + 8, 6.5, 0, Math.PI * 2);
       ctx.fillStyle = danger ? "#ffcf4d" : "#3a2f63"; ctx.fill();
-      ctx.strokeStyle = danger ? "#7a3f10" : "#120c22"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.strokeStyle = danger ? "#7a3f10" : "#120c22"; ctx.lineWidth = 1.1; ctx.stroke();
       ctx.fillStyle = danger ? "#3a2405" : "#cbb8ff";
       ctx.font = "bold 9px Galmuri11, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(danger ? "!" : String(e.timer), pillX + pillW - 8, pillY + 11);
-      // 독
+
+      // --- 중독 표시는 이름표 왼쪽에 조그맺게
       if (e.poison) {
-        ctx.fillStyle = "#7ee06a";
-        ctx.font = "8px Galmuri11, sans-serif";
-        ctx.fillText("독" + e.poison.turns, sp.x + bw / 2 - 8, by + 6);
+        const pw = 22, px = nameX - pw - 2 >= 3 ? nameX - pw - 2 : Math.min(w - 3 - pw, nameX + nameW + 2);
+        ctx.fillStyle = "rgba(20,54,26,.92)";
+        roundRect(ctx, px, nameY + 1, pw, 11, 3); ctx.fill();
+        ctx.strokeStyle = "#5fe08a"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = "#a8ffc0"; ctx.font = "bold 8px Galmuri11, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("독" + e.poison.turns, px + pw / 2, nameY + 9.5);
       }
-      // 표적
-      if (B.target === B.enemies.indexOf(e)) {
-        const rx0 = sp.x - sp.w / 2 - 5, rx1 = sp.x + sp.w / 2 + 5;
-        const ry0 = ey - 4, ry1 = sp.baseY + 2;
+
+      // --- 표적 레티클 (이름표 아래에서 몸통을 감싼다)
+      if (isTarget) {
+        const rx0 = clamp(sp.x - ew / 2 - 5, 3, w), rx1 = clamp(sp.x + ew / 2 + 5, 0, w - 3);
+        const ry0 = ey - 2, ry1 = sp.baseY + 3;
         ctx.strokeStyle = "rgba(255,240,180,.95)"; ctx.lineWidth = 2;
-        const c = 10;
+        const c = 9;
         [[rx0, ry0, 1, 1], [rx1, ry0, -1, 1], [rx0, ry1, 1, -1], [rx1, ry1, -1, -1]].forEach(([x, y, dx, dy]) => {
           ctx.beginPath(); ctx.moveTo(x, y + dy * c); ctx.lineTo(x, y); ctx.lineTo(x + dx * c, y); ctx.stroke();
         });
-        const py = ry0 - 6 + Math.sin(S.time * 5) * 2;
+        // 발밑의 삼각 표적 포인터
+        const py = ry1 + 4 + Math.sin(S.time * 5) * 1.5;
         ctx.fillStyle = "#ffe066";
-        ctx.beginPath(); ctx.moveTo(sp.x - 5, py); ctx.lineTo(sp.x + 5, py); ctx.lineTo(sp.x, py + 6); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sp.x - 5, py + 5); ctx.lineTo(sp.x + 5, py + 5); ctx.lineTo(sp.x, py); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     });
@@ -1104,15 +1189,15 @@
 
   function rewardCardHtml(o, i) {
     if (o.kind === "ball") return `<button class="rcard" data-i="${i}">
-      <span class="ric">${ico(o.data.icon)}</span><span class="rt"><b>${o.data.name}</b><span>${o.data.desc}</span></span><span class="tag">구슬</span></button>`;
+      <span class="ric">${ico(o.data.icon)}</span><span class="rt"><b>${o.data.name}</b><span>${o.data.desc}</span></span><span class="tag ball">구슬</span></button>`;
     if (o.kind === "relic") return `<button class="rcard" data-i="${i}">
-      <span class="ric">${ico(o.data.icon)}</span><span class="rt"><b>${o.data.name}</b><span>${o.data.desc}</span></span><span class="tag">유물</span></button>`;
+      <span class="ric">${ico(o.data.icon)}</span><span class="rt"><b>${o.data.name}</b><span>${o.data.desc}</span></span><span class="tag relic">유물</span></button>`;
     if (o.kind === "heal") return `<button class="rcard" data-i="${i}">
-      <span class="ric">${ico("r_heart")}</span><span class="rt"><b>체력 회복</b><span>체력 ${o.amount} 회복</span></span><span class="tag">회복</span></button>`;
+      <span class="ric">${ico("r_heart")}</span><span class="rt"><b>체력 회복</b><span>체력 ${o.amount} 회복</span></span><span class="tag buff">회복</span></button>`;
     if (o.kind === "gold") return `<button class="rcard" data-i="${i}">
-      <span class="ric">${ico("r_coin")}</span><span class="rt"><b>골드 ${o.amount}</b><span>다음 상점에서 쓸 수 있어요</span></span><span class="tag">골드</span></button>`;
+      <span class="ric">${ico("r_coin")}</span><span class="rt"><b>골드 ${o.amount}</b><span>다음 상점에서 쓸 수 있어요</span></span><span class="tag gold">골드</span></button>`;
     return `<button class="rcard" data-i="${i}">
-      <span class="ric">${ico("r_star")}</span><span class="rt"><b>구슬 강화</b><span>무작위 구슬 1개를 1강화</span></span><span class="tag">강화</span></button>`;
+      <span class="ric">${ico("r_star")}</span><span class="rt"><b>구슬 강화</b><span>무작위 구슬 1개를 1강화</span></span><span class="tag buff">강화</span></button>`;
   }
 
   function rewardModal(gold) {
@@ -1133,7 +1218,7 @@
         if (run.balls.length < run.slots) run.balls.push(item); else run.bag.push(item);
         msg = o.data.name + " 획득!";
         if (!run.balls.includes(item) && run.bag.includes(item)) msg += " (가방에 보관)";
-      } else if (o.kind === "relic") { BB.addRelic(run, o.data.id); msg = "유물 " + o.data.name + " 획득!"; }
+      } else if (o.kind === "relic") { BB.addRelic(run, o.data.id); msg = "유물 " + o.data.name + " 획득!"; renderDuo(); }
       else if (o.kind === "heal") { BB.heal(run, o.amount); msg = "체력 +" + o.amount; }
       else if (o.kind === "gold") { BB.gainGold(run, o.amount); msg = "골드 +" + o.amount; }
       else if (o.kind === "upgrade") {
@@ -1166,37 +1251,49 @@
     const stock = { balls: pool, relic };
     let bought = { ball: -1, relic: false, heal: false, lv: false, remove: false };
     const render = () => {
+      const cat = k => k === "ball" ? `<span class="cat ball">구슬</span>` : k === "relic" ? `<span class="cat relic">유물</span>` : `<span class="cat buff">회복·강화</span>`;
       const lines = [];
       stock.balls.forEach((b, i) => {
         const p = priceOf(b.price);
         lines.push(`<button class="rcard" data-buy="ball" data-i="${i}" ${bought.ball === i || run.gold < p ? "disabled" : ""}>
           <span class="ric">${ico(b.icon)}</span><span class="rt"><b>${b.name}</b><span>${b.desc}</span></span>
+          ${cat("ball")}
           <span class="price">${ico("r_coin")} ${bought.ball === i ? "구매됨" : p}</span></button>`);
       });
       if (stock.relic) {
         const p = priceOf(stock.relic.price);
         lines.push(`<button class="rcard" data-buy="relic" ${bought.relic || run.gold < p ? "disabled" : ""}>
           <span class="ric">${ico(stock.relic.icon)}</span><span class="rt"><b>${stock.relic.name}</b><span>${stock.relic.desc}</span></span>
+          ${cat("relic")}
           <span class="price">${ico("r_coin")} ${bought.relic ? "구매됨" : p}</span></button>`);
       }
       const healP = 30;
       lines.push(`<button class="rcard" data-buy="heal" ${bought.heal || run.gold < healP || run.hp >= run.maxHp ? "disabled" : ""}>
         <span class="ric">${ico("r_heart")}</span><span class="rt"><b>따뜻한 수프</b><span>체력 30% 회복</span></span>
+        ${cat("heal")}
         <span class="price">${ico("r_coin")} ${bought.heal ? "완료" : healP}</span></button>`);
       const rmP = 35;
       const canRm = run.balls.concat(run.bag).length > 1;
       lines.push(`<button class="rcard" data-buy="remove" ${bought.rm || run.gold < rmP || !canRm ? "disabled" : ""}>
         <span class="ric">${ico("r_skull")}</span><span class="rt"><b>구슬 버리기</b><span>가장 약한 구슬 하나를 버린다</span></span>
+        ${cat("remove")}
         <span class="price">${ico("r_coin")} ${bought.rm ? "완료" : rmP}</span></button>`);
       const upP = 45;
       const canUp = run.balls.concat(run.bag).some(b => b.lv < 3);
       lines.push(`<button class="rcard" data-buy="upgrade" ${bought.lv || run.gold < upP || !canUp ? "disabled" : ""}>
         <span class="ric">${ico("r_star")}</span><span class="rt"><b>구슬 강화</b><span>구슬 하나를 1강화</span></span>
+        ${cat("upgrade")}
         <span class="price">${ico("r_coin")} ${bought.lv ? "완료" : upP}</span></button>`);
       openModal(`
         <div class="mhead"><h3>유령 상점</h3><span class="chip gold" style="margin-left:auto">${ico("r_coin")} ${run.gold}</span></div>
         <div class="mbody">
-          <div class="mart" style="background-image:url('${url("bg_shop")}')"></div>
+          <div class="shop-scene">
+            <div class="mart" style="background-image:url('${url("bg_shop")}')"></div>
+            <img class="merchant" src="${url("shop_merchant")}" alt="">
+            <div class="shelf"></div>
+            <div class="counter"></div>
+            <div class="shop-sign">한 번뿐인 거래</div>
+          </div>
           <p style="margin-top:0;font-size:10.5px;color:#cbb8ff">필요한 것만 사 가세요. 상점은 한 번뿐입니다.</p>
           <div class="shop-grid" id="shopGrid">${lines.join("")}</div>
         </div>
@@ -1219,6 +1316,7 @@
         run.gold -= p; BB.addRelic(run, stock.relic.id);
         bought.relic = true; BB.audio.coin(); toast(stock.relic.name + " 획득!", 1200);
         if (BB.fx(run).slot) renderSlots();
+        renderDuo();
       } else if (kind === "heal") {
         if (run.gold < 30 || run.hp >= run.maxHp) return;
         run.gold -= 30; BB.heal(run, Math.round(run.maxHp * 0.3));
@@ -1300,7 +1398,7 @@
       $("#evChoices").innerHTML = "";
       $("#evResult").innerHTML = `<div class="evresult">${res}</div><button class="btn gold wide" style="margin-top:10px" data-act="evgo">계속</button>`;
       $('[data-act="evgo"]').onclick = () => { closeModal(); saveRun(); completeNode(); };
-      updateHud();
+      updateHud(); renderDuo();
     });
   }
 
@@ -1309,6 +1407,7 @@
     const gold = 30 + run.zone * 15;
     const relic = BB.grantRandomRelic(run);
     BB.gainGold(run, gold);
+    if (relic) renderDuo();
     BB.audio.coin();
     openModal(`
       <div class="mhead"><h3>보물 상자</h3></div>
@@ -1498,6 +1597,16 @@
   }
 
   /* ---------------------------------------------------------- 시작 */
+  // QA/개발용 진입점 — ?dev=1 일 때만 열린다.
+  if (location.search.indexOf("dev") >= 0) {
+    window.BBDEV = {
+      start: (hero, asc) => startRun(hero || "lumi", { asc: asc || 0 }),
+      battle: (kind) => startBattle(kind || "battle"),
+      shop: shopModal, event: eventModal, camp: campModal, treasure: treasureModal,
+      reward: rewardModal, title: titleScreen, codex: codexModal, map: showMap,
+      victory: victoryScreen, pause: pauseModal
+    };
+  }
   loadMeta();
   titleScreen();
   document.addEventListener("visibilitychange", () => {

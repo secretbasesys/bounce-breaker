@@ -919,12 +919,88 @@ def ico_anchor(s):
     s.ellipse(12, 3, 3, 3, INK); s.ellipse(12, 3, 2, 2, GOLD)
 
 
+def ico_quake(s):
+    # 균열 망치
+    s.rect(3, 8, 14, 13, C("8a5a34")); s.rect(3, 8, 14, 10, C("b5794b"))
+    s.line(13, 10, 21, 19, C("6d4227"), 3); s.line(13, 10, 21, 19, C("a8713f"), 1)
+    s.poly([(16, 2), (22, 2), (22, 8), (16, 8)], C("cfd6e6"))
+    for x, y in ((5, 16), (8, 20), (12, 17), (16, 22), (19, 12)):
+        s.px(x, y, C("ffd76a"))
+
+
+def ico_prism(s):
+    s.poly([(12, 2), (22, 20), (2, 20)], INK)
+    s.poly([(12, 5), (20, 19), (4, 19)], C("bff4ff"))
+    s.poly([(12, 5), (16, 19), (4, 19)], C("9fe8ff"))
+    s.line(12, 6, 12, 18, C("ffffff"))
+    s.px(8, 17, C("ff8fc7")); s.px(16, 17, C("ffe066")); s.px(12, 14, WHITE)
+
+
+def ico_storm(s):
+    s.ellipse(9, 9, 7, 5, INK); s.ellipse(16, 8, 6, 5, INK); s.ellipse(12, 10, 9, 5, INK)
+    s.ellipse(9, 8, 6, 4, C("7a86b8")); s.ellipse(16, 7, 5, 4, C("7a86b8")); s.ellipse(12, 9, 8, 4, C("9aa6d8"))
+    s.poly([(13, 11), (7, 19), (12, 19), (10, 24), (18, 15), (13, 15)], INK)
+    s.poly([(13, 12), (9, 18), (12, 18), (11, 22), (16, 15), (13, 15)], C("ffe066"))
+
+
+def ico_magnet(s):
+    s.d.arc([3, 4, 21, 22], 0, 180, fill=INK, width=6)
+    s.d.arc([4, 5, 20, 21], 0, 180, fill=C("e0524f"), width=4)
+    s.rect(2, 14, 7, 22, INK); s.rect(3, 14, 6, 21, C("cfd6e6"))
+    s.rect(17, 14, 22, 22, INK); s.rect(18, 14, 21, 21, C("cfd6e6"))
+    s.px(4, 16, WHITE)
+
+
+def ico_seal(s):
+    s.ellipse(11, 11, 9, 9, INK); s.ellipse(11, 11, 8, 8, GOLD_D); s.ellipse(11, 11, 6, 6, GOLD)
+    for i in range(5):
+        a = -math.pi / 2 + i * math.tau / 5
+        s.px(11 + round(math.cos(a) * 4), 11 + round(math.sin(a) * 4), C("7a3f10"))
+    s.rect(10, 18, 12, 22, C("9a6414")); s.poly([(8, 22), (14, 22), (11, 26)], C("e0524f"))
+
+
+def ico_anvil(s):
+    s.rect(2, 8, 20, 12, INK); s.rect(3, 9, 19, 11, C("7a86a8"))
+    s.poly([(7, 12), (15, 12), (10, 18), (16, 22), (4, 22), (8, 18)], INK)
+    s.poly([(8, 12), (14, 12), (10, 17), (15, 21), (5, 21), (9, 17)], C("9aa6c8"))
+    s.rect(6, 21, 16, 23, C("5a6488"))
+
+
+def ico_grail(s):
+    s.poly([(5, 4), (17, 4), (15, 13), (11, 16), (7, 13)], INK)
+    s.poly([(6, 5), (16, 5), (14, 12), (11, 14), (8, 12)], GOLD)
+    s.rect(10, 15, 12, 20, GOLD_D); s.rect(6, 20, 16, 22, GOLD)
+    s.px(8, 6, WHITE); s.px(9, 8, C("9fe8ff")); s.px(13, 9, C("9fe8ff"))
+
+
+def ico_tempest(s):
+    s.ellipse(11, 11, 9, 9, INK); s.ellipse(11, 11, 8, 8, C("3a2f63"))
+    s.d.arc([4, 4, 18, 18], 30, 250, fill=C("9fe8ff"), width=2)
+    s.poly([(12, 3), (8, 12), (12, 12), (10, 19), (16, 9), (12, 9)], GOLD)
+    s.px(6, 8, WHITE)
+
+
+def ico_sand(s):
+    s.poly([(5, 3), (17, 3), (12, 11), (17, 21), (5, 21), (12, 11)], INK)
+    s.poly([(6, 4), (16, 4), (11, 11)], C("ffd76a"))
+    s.poly([(7, 20), (15, 20), (11, 12)], C("e8a62a"))
+    s.px(9, 7, WHITE); s.px(12, 16, C("b5794b"))
+
+
+def ico_spectrum(s):
+    s.ellipse(11, 12, 7, 7, INK); s.ellipse(11, 12, 6, 6, C("fff6e0"))
+    for i, c in enumerate(("ff5a5a", "ffd76a", "7ee06a", "5fa8ff", "c58bff")):
+        s.rect(15 + i * 2, 4, 16 + i * 2, 20, C(c))
+    s.px(9, 10, WHITE)
+
+
 BALL_ICONS = {"ball_magic": ico_magic, "ball_split": ico_split, "ball_pierce": ico_pierce,
               "ball_chain": ico_chain, "ball_flame": ico_flame, "ball_shield": ico_shield,
               "ball_bat": ico_bat, "ball_boulder": ico_boulder, "ball_rubber": ico_rubber,
               "ball_poison": ico_poison, "ball_frost": ico_frost, "ball_comet": ico_comet,
               "ball_drill": ico_drill, "ball_echo": ico_echo, "ball_mirror": ico_mirror,
-              "ball_coin": ico_coin, "ball_light": ico_light}
+              "ball_coin": ico_coin, "ball_light": ico_light,
+              "ball_quake": ico_quake, "ball_prism": ico_prism, "ball_storm": ico_storm, "ball_magnet": ico_magnet}
 
 
 # ---------------------------------------------------------------- relics
@@ -1104,7 +1180,9 @@ RELICS = {"r_heart": r_heart, "r_sword": r_sword, "r_star": r_star, "r_feather":
           "r_bell": r_bell, "r_book": r_book, "r_key": r_key, "r_horn": r_horn,
           "r_hourglass": r_hourglass, "r_compass": r_compass, "r_moon": r_moon, "r_sun": r_sun,
           "r_wheel": r_wheel, "r_skull": r_skull, "r_ring": r_ring, "r_potion": r_potion,
-          "r_scale": r_scale, "r_leaf": r_leaf, "r_anchor": ico_anchor, "r_coin": ico_coin}
+          "r_scale": r_scale, "r_leaf": r_leaf, "r_anchor": ico_anchor, "r_coin": ico_coin,
+          "r_seal": ico_seal, "r_anvil": ico_anvil, "r_grail": ico_grail, "r_tempest": ico_tempest,
+          "r_sand": ico_sand, "r_spectrum": ico_spectrum}
 
 
 # ---------------------------------------------------------------- 지도 노드 아이콘
@@ -1169,6 +1247,38 @@ def n_boss(s):
 
 NODES = {"n_battle": n_battle, "n_elite": n_elite, "n_shop": n_shop, "n_camp": n_camp,
          "n_event": n_event, "n_treasure": n_treasure, "n_boss": n_boss}
+
+
+# ---------------------------------------------------------------- 상점 상인
+def shop_merchant(s):
+    """유령 상인 — 보랏빛 로브, 빛나는 눈, 랜턴과 동전 주머니"""
+    robe = C("4b3a78"); robe_l = C("6f58b0"); robe_d = C("2f2452")
+    s.poly([(22, 10), (33, 16), (37, 40), (41, 54), (3, 54), (7, 40), (11, 16)], INK)
+    s.poly([(22, 12), (31, 17), (35, 40), (38, 52), (6, 52), (9, 40), (13, 17)], robe)
+    s.poly([(22, 12), (31, 17), (33, 36), (22, 42), (11, 36), (13, 17)], robe_l)
+    for x in (16, 22, 28):
+        s.line(x, 32, x + (x - 22) // 3, 52, robe_d)
+    # 후드
+    s.ellipse(22, 18, 12, 12, INK)
+    s.ellipse(22, 18, 10, 10, robe_l)
+    s.ellipse(22, 22, 8, 8, C("140f22"))
+    # 빛나는 눈
+    s.rect(17, 21, 20, 24, C("7ff0ff")); s.rect(24, 21, 27, 24, C("7ff0ff"))
+    s.px(18, 22, WHITE); s.px(25, 22, WHITE)
+    # 수염 연기
+    s.ellipse(22, 31, 6, 3, C("bff4ff"))
+    # 왼팔 + 랜턴
+    s.poly([(11, 30), (5, 40), (8, 42), (14, 32)], INK)
+    s.poly([(12, 30), (7, 39), (9, 40), (14, 32)], robe)
+    s.line(6, 40, 6, 45, C("6d4227"))
+    s.rect(3, 44, 9, 50, INK); s.rect(4, 45, 8, 49, GOLD)
+    s.px(6, 47, C("fff6d0"))
+    # 오른손: 동전 주머니
+    s.ellipse(33, 41, 6, 5, INK); s.ellipse(33, 41, 5, 4, C("b5794b"))
+    s.px(31, 39, GOLD); s.px(35, 40, GOLD)
+    # 후드 장식
+    s.px(22, 7, GOLD); s.px(21, 9, GOLD_D); s.px(23, 9, GOLD_D)
+
 
 
 # ---------------------------------------------------------------- backgrounds
@@ -1668,6 +1778,8 @@ def render(name):
         s = Spr(22, 22); RELICS[name](s); s.outline(); s.save(name, 4, raw=True)
     elif name in NODES:
         s = Spr(28, 28); NODES[name](s); s.outline(); s.save(name, 4, raw=True)
+    elif name == "shop_merchant":
+        s = Spr(44, 56); shop_merchant(s); s.outline(); s.save(name, 3, raw=True)
     elif name == "bg_title":
         s = Spr(440, 880); bg_title(s); s.save(name, 1, q=88)
     elif name == "bg_map":
@@ -1684,7 +1796,7 @@ def render(name):
 
 ALL = list(HEROES) + list(MONSTERS) + list(BOSSES) + list(BALL_ICONS) + list(RELICS) + list(NODES) + \
       ["bg_title", "bg_map", "bg_cave", "bg_clock", "bg_forge", "bg_shop", "bg_camp", "bg_ending",
-       "tex_cave", "tex_clock", "tex_forge"]
+       "tex_cave", "tex_clock", "tex_forge", "shop_merchant"]
 
 if __name__ == "__main__":
     args = sys.argv[1:]

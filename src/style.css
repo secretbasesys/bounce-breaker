@@ -272,9 +272,9 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .arena { position: relative; flex: none; height: 23.5%; min-height: 128px; overflow: hidden; background: #0d0a1c; }
 .arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .arena .hint-target {
-  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  position: absolute; left: 6px; bottom: 4px; transform: none;
   font-size: 8.5px; color: #e9ddff; background: rgba(16,10,32,.8); border: 0;
-  padding: 3px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; width: max-content; max-width: 96%; text-align: center;
+  padding: 3px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; width: max-content; max-width: 96%; text-align: left;
 }
 
 .board-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px; }
@@ -395,6 +395,64 @@ b, .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .rcard .rt b { display: block; font-size: 13.5px; }
 .rcard .rt span { display: block; font-size: 10px; color: #cbb8ff; line-height: 1.4; }
 .rcard .tag { font-size: 8.5px; color: #ffe066; border: 1px solid #9a6414; background: #3d2a0c; padding: 2px 5px; border-radius: 999px; flex: none; }
+.rcard .tag.ball { color: #bfe6ff; border-color: #3d6a9a; background: #122a3d; }
+.rcard .tag.relic { color: #ffe066; border-color: #9a6414; background: #3d2a0c; }
+.rcard .tag.buff { color: #b6ffcc; border-color: #3f8a58; background: #12331f; }
+.rcard .tag.gold { color: #ffe066; border-color: #9a6414; background: #3d2a0c; }
+.rcard .cat { flex: none; font-size: 8px; line-height: 1.1; padding: 2px 4px; border-radius: 5px; border: 1px solid; text-align: center; margin-right: 4px; }
+.rcard .cat.ball { color: #bfe6ff; border-color: #3d6a9a; background: #122a3d; }
+.rcard .cat.relic { color: #ffe066; border-color: #9a6414; background: #3d2a0c; }
+.rcard .cat.buff { color: #b6ffcc; border-color: #3f8a58; background: #12331f; }
+
+/* 상점 장면: 픽셀 상인 + 카운터 */
+.shop-scene { position: relative; height: 108px; border-radius: 10px; border: 2px solid #6a4bd8; overflow: hidden; margin-bottom: 6px; background: #2a1a12; }
+.shop-scene .mart { position: absolute; inset: 0; height: 100%; margin: 0; border: 0; border-radius: 0; }
+.shop-scene .shelf { position: absolute; left: 0; right: 0; top: 34px; height: 5px; background: linear-gradient(#b07a46, #6d4227 60%, #3a2414); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
+.shop-scene .counter { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(#a8713f 0 4px, #7a4d2c 4px 26px, #4a2c1b 26px); border-top: 2px solid #3a2414; }
+.shop-scene .counter:after { content: ""; position: absolute; inset: 6px 0 auto; height: 2px; background: repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 26px, transparent 26px 34px); }
+.shop-scene .merchant { position: absolute; left: 16px; bottom: 22px; height: 74px; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); }
+.shop-scene .shop-sign { position: absolute; right: 8px; top: 8px; font-size: 9px; color: #ffe9a8; background: rgba(24,12,10,.85); border: 2px solid #9a6414; border-radius: 7px; padding: 3px 7px; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+
+/* ---------- 데스크톱 양옆 패널 ---------- */
+.duo-panel { display: none; }
+@media (min-width: 1100px) {
+  .duo-panel {
+    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; top: 50%; transform: translateY(-50%);
+    width: 206px; max-height: min(760px, 92vh); overflow: hidden;
+    padding: 12px; border: 3px solid #3b2f63; border-radius: 16px;
+    background: linear-gradient(#241c42, #171029);
+    box-shadow: inset 0 0 20px rgba(0,0,0,.5), 0 14px 30px rgba(0,0,0,.45);
+    color: var(--cream); font-size: 11px;
+  }
+  .duo-panel.left { right: calc(50% + 248px); }
+  .duo-panel.right { left: calc(50% + 248px); }
+  .duo-panel .dhead { font-size: 9px; letter-spacing: .12em; color: #a898c8; border-bottom: 1px solid #3b2f63; padding-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+  .duo-panel .dhead em { font-style: normal; color: #ffe066; font-size: 9px; margin-left: auto; }
+  .duo-panel .dpower { display: flex; align-items: baseline; gap: 6px; }
+  .duo-panel .dpower span { font-size: 30px; line-height: 1; color: #ffe066; text-shadow: 0 2px 0 #7a3f10; }
+  .duo-panel .dpower small { font-size: 9px; color: #cbb8ff; }
+  .duo-panel .drow { display: flex; justify-content: space-between; font-size: 10px; color: #cbb8ff; }
+  .duo-panel .drow b { color: #fff3c9; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .duo-panel .dhp { height: 6px; border-radius: 4px; background: #4a1f2c; border: 1px solid #120c22; overflow: hidden; }
+  .duo-panel .dhp i { display: block; height: 100%; width: 0; background: linear-gradient(#ff8a7a, #d24a48); transition: width .2s; }
+  .duo-panel .dballs { display: flex; flex-direction: column; gap: 4px; }
+  .duo-panel .dball { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid #3b2f63; border-radius: 8px; background: #221a3d; }
+  .duo-panel .dball.on { border-color: var(--gold); background: #33270f; }
+  .duo-panel .dball img { width: 20px; height: 20px; }
+  .duo-panel .dball span { flex: 1; font-size: 10px; }
+  .duo-panel .dball b { font-size: 9px; color: #ffe9a8; }
+  .duo-panel .dbag { font-size: 9px; color: #a898c8; text-align: right; }
+  .duo-panel .dhero { display: flex; gap: 8px; align-items: flex-start; }
+  .duo-panel .dhero img { width: 44px; height: 56px; image-rendering: pixelated; }
+  .duo-panel .dhero b { display: block; font-size: 12px; color: #fff3c9; }
+  .duo-panel .dhero span { display: block; font-size: 9px; line-height: 1.45; color: #cbb8ff; }
+  .duo-panel .dchips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .duo-panel .dchips .chip { font-size: 9px; padding: 2px 6px; }
+  .duo-panel .drelics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .duo-panel .drelics img { width: 100%; aspect-ratio: 1; border: 1px solid #3b2f63; border-radius: 5px; background: #221a3d; padding: 2px; display: block; }
+  .duo-panel .dnone { font-size: 9px; color: #8d7fae; }
+}
 .rcard.sel { border-color: var(--gold); }
 .rcard .price { font-size: 11px; color: var(--gold); display: flex; align-items: center; gap: 3px; }
 .rcard .price img { width: 13px; height: 13px; }
